@@ -1020,3 +1020,32 @@ img {
   .section-glow::before,
   .section-glow::after { animation: none !important; }
 }
+
+/* Background orbs – CSS keyframes run on the compositor (was 5 JS-driven framer-motion loops) */
+@keyframes bg-orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1);         opacity: 0.4; }
+  33%      { transform: translate3d(30px, -20px, 0) scale(1.2); opacity: 0.8; }
+  66%      { transform: translate3d(-20px, 30px, 0) scale(0.8); opacity: 0.3; }
+}
+.bg-orb {
+  animation: bg-orb-drift 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-orb { animation: none; }
+}
+
+/* Hero glows – radial gradients instead of filter: blur().
+   A 120px blur on a 500px layer that pulses forever was re-filtered every frame (the #1 frame-time cost).
+   Stops reproduce the blurred-disc falloff (r=250px, sigma=120px) at the original 30% alpha. */
+.hero-glow-amber {
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(253,230,138,.27) 0%, rgba(253,230,138,.24) 29%, rgba(253,230,138,.15) 58%, rgba(253,230,138,.09) 72%, rgba(253,230,138,.05) 86%, rgba(253,230,138,0) 100%);
+}
+.hero-glow-yellow {
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(254,240,138,.27) 0%, rgba(254,240,138,.24) 29%, rgba(254,240,138,.15) 58%, rgba(254,240,138,.09) 72%, rgba(254,240,138,.05) 86%, rgba(254,240,138,0) 100%);
+}
+.hero-glow-studio {
+  background: radial-gradient(closest-side, rgba(251,191,36,.30) 0%, rgba(253,224,71,.24) 55%, rgba(253,186,116,.10) 80%, rgba(253,186,116,0) 100%);
+}

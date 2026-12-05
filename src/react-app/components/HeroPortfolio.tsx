@@ -37,10 +37,10 @@ export default function HeroPortfolio() {
         {!isMobile && (
           <>
             <div
-              className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-amber-200/30 rounded-full blur-[120px] hidden md:block animate-pulse-orb pointer-events-none"
+              className="absolute top-1/4 left-1/4 w-[860px] h-[860px] -ml-[180px] -mt-[180px] hero-glow-amber hidden md:block animate-pulse-orb pointer-events-none"
             />
             <div
-              className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-yellow-200/30 rounded-full blur-[120px] hidden md:block animate-pulse-orb-delayed pointer-events-none"
+              className="absolute bottom-1/4 right-1/4 w-[860px] h-[860px] -mr-[180px] -mb-[180px] hero-glow-yellow hidden md:block animate-pulse-orb-delayed pointer-events-none"
             />
           </>
         )}
@@ -59,12 +59,12 @@ export default function HeroPortfolio() {
             {/* Studio Ambient Glow */}
             <div 
               aria-hidden="true"
-              className="absolute w-[92%] h-[92%] bg-gradient-to-tr from-amber-400/30 via-yellow-300/25 to-orange-300/20 rounded-full blur-2xl sm:blur-3xl pointer-events-none -z-10 animate-pulse-orb"
+              className="absolute w-[92%] h-[92%] hero-glow-studio rounded-full pointer-events-none -z-10 animate-pulse-orb"
             />
 
             {/* Micro Floating Badge 1 - Top Left */}
             <div
-              className="absolute -top-1 sm:top-4 -left-3 sm:-left-8 z-20 hidden min-[440px]:flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-amber-200/70 shadow-[-2px_-2px_6px_rgba(255,255,255,1),2px_4px_12px_rgba(0,0,0,0.06)] animate-hero-float-1"
+              className="absolute -top-1 sm:top-4 -left-3 sm:-left-8 z-20 hidden min-[440px]:flex items-center gap-2 bg-white/95 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-amber-200/70 shadow-[-2px_-2px_6px_rgba(255,255,255,1),2px_4px_12px_rgba(0,0,0,0.06)] animate-hero-float-1"
             >
               <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-amber-500 to-yellow-500 flex items-center justify-center text-white shadow-sm">
                 <Code2 size={13} />
@@ -77,7 +77,7 @@ export default function HeroPortfolio() {
 
             {/* Micro Floating Badge 2 - Bottom Right */}
             <div
-              className="absolute bottom-6 sm:bottom-12 -right-3 sm:-right-8 z-20 hidden min-[440px]:flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-amber-200/70 shadow-[-2px_-2px_6px_rgba(255,255,255,1),2px_4px_12px_rgba(0,0,0,0.06)] animate-hero-float-2"
+              className="absolute bottom-6 sm:bottom-12 -right-3 sm:-right-8 z-20 hidden min-[440px]:flex items-center gap-2 bg-white/95 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-amber-200/70 shadow-[-2px_-2px_6px_rgba(255,255,255,1),2px_4px_12px_rgba(0,0,0,0.06)] animate-hero-float-2"
             >
               <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center text-white shadow-sm">
                 <Sparkles size={13} />

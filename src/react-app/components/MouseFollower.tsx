@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useMotionValue, useSpring } from 'framer-motion'
 
 export default function MouseFollower() {
   const [isVisible, setIsVisible] = useState(false)
+  const visibleRef = useRef(false)
   
   const mouseX = useMotionValue(0)
   const mouseY = useMotionValue(0)
@@ -18,10 +19,16 @@ export default function MouseFollower() {
     const updateMousePosition = (e: MouseEvent) => {
       mouseX.set(e.clientX)
       mouseY.set(e.clientY)
-      if (!isVisible) setIsVisible(true)
+      if (!visibleRef.current) {
+        visibleRef.current = true
+        setIsVisible(true)
+      }
     }
 
-    const hideFollower = () => setIsVisible(false)
+    const hideFollower = () => {
+      visibleRef.current = false
+      setIsVisible(false)
+    }
 
     window.addEventListener('mousemove', updateMousePosition, { passive: true })
     window.addEventListener('mouseleave', hideFollower, { passive: true })
@@ -30,13 +37,13 @@ export default function MouseFollower() {
       window.removeEventListener('mousemove', updateMousePosition)
       window.removeEventListener('mouseleave', hideFollower)
     }
-  }, [isVisible, mouseX, mouseY])
+  }, [mouseX, mouseY])
 
   return (
     <>
       {/* Main cursor */}
       <motion.div
-        className="fixed top-0 left-0 w-6 h-6 bg-amber-500/30 rounded-full pointer-events-none z-50 mix-blend-difference will-change-transform"
+        className="fixed top-0 left-0 w-6 h-6 bg-amber-500/30 rounded-full pointer-events-none z-50 will-change-transform"
         style={{
           x: springXMain,
           y: springYMain,
