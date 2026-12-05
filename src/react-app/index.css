@@ -955,3 +955,68 @@ img {
 }
 
 
+
+/* ===== Scroll animations & section graphics (added) ===== */
+
+/* Scroll reveal – driven by <Reveal /> (IntersectionObserver) */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y, 24px), 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Drifting wave in <SectionDivider /> */
+@keyframes divider-drift {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.divider-drift {
+  animation: divider-drift 22s linear infinite;
+  will-change: transform;
+}
+
+/* Parallax glow orbs behind each section (desktop only, zero JS).
+   Uses CSS scroll-driven animations where supported; static glow elsewhere. */
+@media (min-width: 768px) {
+  .section-glow {
+    overflow: clip;
+  }
+  .section-glow::before,
+  .section-glow::after {
+    content: '';
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgba(251, 191, 36, 0.14), transparent);
+  }
+  .section-glow::before { top: 8%;  left: -140px; }
+  .section-glow::after  { bottom: 6%; right: -140px; background: radial-gradient(closest-side, rgba(249, 115, 22, 0.10), transparent); }
+}
+@keyframes glow-parallax {
+  from { transform: translate3d(0, 90px, 0); }
+  to   { transform: translate3d(0, -90px, 0); }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) {
+    .section-glow::before,
+    .section-glow::after {
+      animation: glow-parallax linear both;
+      animation-timeline: view();
+    }
+    .section-glow::after { animation-direction: reverse; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .divider-drift,
+  .section-glow::before,
+  .section-glow::after { animation: none !important; }
+}

@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { motion } from 'framer-motion'
+import CountUp from './CountUp'
 import { Award, Coffee, Heart, Zap, Target, User, Languages } from 'lucide-react'
 
 const Timeline3D = lazy(() => import('./Timeline3D'))
@@ -204,7 +205,7 @@ export default function AboutSection() {
                 className="relative overflow-hidden bg-white rounded-2xl p-4 md:p-6 border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.08)] hover:-translate-y-1 text-center transition-all duration-300 group before:absolute before:top-0 before:left-0 before:right-0 before:h-1 before:bg-gradient-to-r before:from-amber-400 before:to-yellow-500 before:opacity-0 group-hover:before:opacity-100 before:transition-opacity"
               >
                 <div className={`text-3xl md:text-4xl font-display font-extrabold tracking-tight mb-1.5 group-hover:scale-105 transition-transform duration-300 text-dynamic ${getStatColorClass(stat.color)}`}>
-                  {stat.number}
+                  <CountUp value={stat.number} />
                 </div>
                 <div className="caption text-gray-600 font-semibold tracking-wide">
                   {stat.label}

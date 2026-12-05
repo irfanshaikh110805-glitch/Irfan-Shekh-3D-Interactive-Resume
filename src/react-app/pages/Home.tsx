@@ -1,6 +1,8 @@
 import { useState, useEffect, Suspense, lazy } from 'react'
 import { BackToTop } from '@/react-app/components/MobileOptimizations'
 import HeroPortfolio from '@/react-app/components/HeroPortfolio'
+import Reveal from '@/react-app/components/Reveal'
+import SectionDivider from '@/react-app/components/SectionDivider'
 
 const AboutSection = lazy(() => import('@/react-app/components/AboutSection'))
 const SkillsVisualization = lazy(() => import('@/react-app/components/SkillsVisualization'))
@@ -45,7 +47,7 @@ function LazySection({ children, id, className }: { children: React.ReactNode, i
   }, [id])
 
   return (
-    <section className={`relative ${className || ''}`} id={id}>
+    <section className={`relative section-glow ${className || ''}`} id={id}>
       <Suspense fallback={
         <div className="min-h-[40vh] flex items-center justify-center">
           <div className="flex flex-col items-center gap-3">
@@ -177,12 +179,12 @@ export default function Home() {
         </div>
       </LazySection>
 
+      <SectionDivider from="gray" to="white" />
+
       {/* Featured Work Section */}
       <LazySection className="py-12 md:py-24 px-4 sm:px-6 bg-white relative" id="work">
         <div className="max-w-7xl mx-auto">
-          <div
-            className="text-center mb-14"
-          >
+          <Reveal className="text-center mb-14">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-200/50 mb-3 uppercase tracking-wider font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
               Production Portfolio
@@ -193,10 +195,12 @@ export default function Home() {
             <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
               A curated selection of production-grade systems showcasing my expertise in web engineering, AI architectures, and interactive 3D experiences.
             </p>
-          </div>
+          </Reveal>
           <ProjectShowcase />
         </div>
       </LazySection>
+
+      <SectionDivider from="white" to="gray" />
 
       {/* Skills Section */}
       <LazySection className="py-12 md:py-24 px-4 sm:px-6 bg-gray-50 relative" id="skills">
@@ -205,6 +209,8 @@ export default function Home() {
         </div>
       </LazySection>
 
+      <SectionDivider from="gray" to="white" />
+
       {/* Certifications Section */}
       <LazySection className="py-12 md:py-24 px-4 sm:px-6 bg-white relative" id="certifications">
         <div className="max-w-7xl mx-auto">
@@ -212,12 +218,16 @@ export default function Home() {
         </div>
       </LazySection>
 
+      <SectionDivider from="white" to="gray" />
+
       {/* Services Section */}
       <LazySection className="py-12 md:py-24 px-4 sm:px-6 bg-gray-50 relative" id="services">
         <div className="max-w-7xl mx-auto">
           <ServicesSection />
         </div>
       </LazySection>
+
+      <SectionDivider from="gray" to="white" />
 
       {/* Contact Section */}
       <LazySection className="py-12 md:py-24 px-4 sm:px-6 bg-white relative" id="contact">
@@ -260,7 +270,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-gray-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 py-8 md:py-12">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <Reveal className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div>
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 p-1 flex items-center justify-center shadow-sm">
@@ -322,7 +332,7 @@ export default function Home() {
                 <li><a href="#contact" className="hover:text-amber-600 transition-colors">Contact</a></li>
               </ul>
             </div>
-          </div>
+          </Reveal>
 
           <div className="border-t border-gray-100 mt-8 pt-8 text-center text-xs text-gray-500">
             <p>© 2026 Irfan Shekh. All rights reserved. Crafted with passion and code.</p>
