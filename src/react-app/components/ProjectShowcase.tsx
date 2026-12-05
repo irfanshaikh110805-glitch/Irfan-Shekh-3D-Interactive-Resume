@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion, type Variants } from 'framer-motion'
 import { Monitor, Smartphone, Database, ExternalLink, X, ZoomIn } from 'lucide-react'
 import { projects, Project } from '@/shared/data'
 import { getProjectColorClass } from '@/react-app/utils/colorUtils'
@@ -23,8 +23,288 @@ const getTypeClass = (type: string) => `project-type-${type}`
 
 const getColorClass = getProjectColorClass
 
+// Shared easing — a soft "expo out" that settles gently instead of stopping abruptly
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
+const IMAGE_FALLBACK =
+  'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300"%3E%3Crect fill="%23374151" width="400" height="300"/%3E%3Ctext fill="%239CA3AF" font-family="sans-serif" font-size="18" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EImage unavailable%3C/text%3E%3C/svg%3E'
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE_OUT } }
+}
+
+const chipGroupVariants: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.04 } }
+}
+
+const chipVariants: Variants = {
+  hidden: { opacity: 0, y: 8, scale: 0.9 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.35, ease: EASE_OUT } }
+}
+
+const highlightVariants: Variants = {
+  hidden: { opacity: 0, x: -10 },
+  visible: { opacity: 1, x: 0, transition: { duration: 0.4, ease: EASE_OUT } }
+}
+
+interface ProjectCardProps {
+  project: Project
+  index: number
+  columns: number
+  isMobile: boolean
+  onSelect: (project: Project) => void
+}
+
+function ProjectCard({ project, index, columns, isMobile, onSelect }: ProjectCardProps) {
+  const Icon = typeIcons[project.type]
+  const cardRef = useRef<HTMLDivElement>(null)
+  const prefersReducedMotion = useReducedMotion()
+
+  // Stagger by column so every row animates in quickly as it enters,
+  // instead of later cards waiting on an ever-growing delay.
+  const column = index % columns
+  const revealDelay = column * 0.12
+
+  // Subtle scroll-linked parallax on the screenshot (transform only — compositor friendly)
+  const { scrollYProgress } = useScroll({
+    target: cardRef,
+    offset: ['start end', 'end start']
+  })
+  const parallaxRange = prefersReducedMotion ? 0 : isMobile ? 10 : 18
+  const imageY = useTransform(scrollYProgress, [0, 1], [-parallaxRange, parallaxRange])
+
+  const cardVariants: Variants = prefersReducedMotion
+    ? {
+        hidden: { opacity: 0 },
+        visible: { opacity: 1, transition: { duration: 0.3 } }
+      }
+    : {
+        hidden: { opacity: 0, y: 60, scale: 0.96, rotateX: 8 },
+        visible: {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          rotateX: 0,
+          transition: { duration: 0.8, delay: revealDelay, ease: EASE_OUT }
+        }
+      }
+
+  const imageRevealVariants: Variants = prefersReducedMotion
+    ? { hidden: {}, visible: {} }
+    : {
+        hidden: { clipPath: 'inset(12% 12% 12% 12% round 12px)', scale: 1.15 },
+        visible: {
+          clipPath: 'inset(0% 0% 0% 0% round 12px)',
+          scale: 1,
+          transition: { duration: 1.1, delay: revealDelay + 0.1, ease: EASE_OUT }
+        }
+      }
+
+  const contentVariants: Variants = {
+    hidden: {},
+    visible: { transition: { staggerChildren: 0.07, delayChildren: revealDelay + 0.3 } }
+  }
+
+  const techList = project.technologies.slice(0, isMobile ? 3 : project.technologies.length)
+
+  return (
+    <motion.div
+      ref={cardRef}
+      variants={cardVariants}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.2, margin: '0px 0px -8% 0px' }}
+      style={{ transformPerspective: 1200 }}
+      className="h-full"
+    >
+      <TiltCard
+        maxTilt={5}
+        glareOpacity={0.15}
+        className="group relative bg-white rounded-3xl p-3 sm:p-4 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_14px_28px_rgba(245,158,11,0.12)] transition-shadow duration-300 flex flex-col justify-between h-full"
+      >
+        <div>
+          {/* Sunken Bezel Display Frame */}
+          <div className="p-1.5 rounded-2xl bg-gray-50 border border-gray-100 mb-4 overflow-hidden">
+            <div
+              className="shimmer-hover-trigger relative h-44 sm:h-48 md:h-52 overflow-hidden rounded-xl cursor-pointer"
+              onClick={() => onSelect(project)}
+            >
+              {/* Image: clip-path reveal on enter + scroll parallax */}
+              <motion.div variants={imageRevealVariants} className="absolute inset-0 overflow-hidden rounded-xl">
+                <motion.div style={{ y: imageY }} className="absolute -inset-y-6 inset-x-0 will-change-transform">
+                  <img
+                    src={project.image.replace('.webp', '-thumb.webp')}
+                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    alt={`${project.title} - ${project.description.substring(0, 100)}`}
+                    loading="lazy"
+                    decoding="async"
+                    width="400"
+                    height="225"
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement
+                      if (!target.dataset.triedOriginal) {
+                        target.dataset.triedOriginal = 'true'
+                        target.src = project.image
+                        return
+                      }
+                      target.onerror = null
+                      target.src = IMAGE_FALLBACK
+                    }}
+                  />
+                </motion.div>
+              </motion.div>
+              <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 via-transparent to-transparent opacity-60 pointer-events-none" />
+
+              {/* Click to zoom overlay */}
+              <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
+                <div className="p-2.5 bg-white/95 backdrop-blur-md rounded-full shadow-lg text-gray-900 transform scale-90 group-hover:scale-100 transition-transform duration-300 flex items-center gap-1.5 px-3.5">
+                  <ZoomIn size={16} className="text-amber-600" />
+                  <span className="text-xs font-bold font-sans">Details</span>
+                </div>
+              </div>
+
+              {/* Project Type Badge */}
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, x: -12 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: revealDelay + 0.45, ease: EASE_OUT }}
+                className={`absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full text-white text-xs font-bold font-mono tracking-wide shadow-md ${getTypeClass(project.type)}`}
+              >
+                <Icon size={12} />
+                <span>{project.type.charAt(0).toUpperCase() + project.type.slice(1)}</span>
+              </motion.div>
+
+              {/* Action Buttons with Spring Feedback */}
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, x: 12 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: revealDelay + 0.5, ease: EASE_OUT }}
+                className="absolute top-3 right-3 flex gap-2 z-20"
+              >
+                {project.demoUrl && (
+                  <motion.button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (project.demoUrl !== '#') {
+                        window.open(project.demoUrl, '_blank')
+                      }
+                    }}
+                    disabled={project.demoUrl === '#'}
+                    title={project.demoUrl === '#' ? `${project.title} demo coming soon!` : `View live demo of ${project.title}`}
+                    aria-label={`View live demo of ${project.title}`}
+                    className={`p-2 rounded-full bg-white/95 backdrop-blur-md text-gray-800 shadow-sm border border-gray-100 transition-[color,box-shadow] duration-300 ${project.demoUrl === '#' ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-md hover:text-amber-600'}`}
+                    whileHover={project.demoUrl !== '#' ? { scale: 1.15 } : {}}
+                    whileTap={project.demoUrl !== '#' ? { scale: 0.92 } : {}}
+                  >
+                    <ExternalLink size={15} />
+                  </motion.button>
+                )}
+                {project.githubUrl && (
+                  <motion.button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (project.githubUrl !== '#') {
+                        window.open(project.githubUrl, '_blank')
+                      }
+                    }}
+                    disabled={project.githubUrl === '#'}
+                    title={project.githubUrl === '#' ? `Source code is private` : `View source code of ${project.title}`}
+                    aria-label={`View source code of ${project.title}`}
+                    className={`p-2 rounded-full bg-white/95 backdrop-blur-md text-gray-800 shadow-sm border border-gray-100 transition-[color,box-shadow] duration-300 ${project.githubUrl === '#' ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-md hover:text-amber-600'}`}
+                    whileHover={project.githubUrl !== '#' ? { scale: 1.15 } : {}}
+                    whileTap={project.githubUrl !== '#' ? { scale: 0.92 } : {}}
+                  >
+                    <GithubIcon size={15} />
+                  </motion.button>
+                )}
+              </motion.div>
+            </div>
+          </div>
+
+          {/* Project Content — staggered cascade after the card lands */}
+          <motion.div
+            variants={prefersReducedMotion ? undefined : contentVariants}
+            className="px-2 pb-2"
+          >
+            <motion.h3
+              variants={prefersReducedMotion ? undefined : itemVariants}
+              className="font-display text-base sm:text-lg md:text-xl font-bold text-gray-900 mb-2 group-hover:text-amber-600 transition-colors duration-300 leading-snug tracking-tight"
+            >
+              {project.title}
+            </motion.h3>
+            <motion.p
+              variants={prefersReducedMotion ? undefined : itemVariants}
+              className="font-sans text-xs sm:text-sm text-gray-600 leading-relaxed mb-4 line-clamp-3"
+            >
+              {project.description}
+            </motion.p>
+
+            {/* Technologies Chips */}
+            <motion.div
+              variants={prefersReducedMotion ? undefined : chipGroupVariants}
+              className="flex flex-wrap gap-1.5 mb-4"
+            >
+              {techList.map((tech) => (
+                <motion.span
+                  key={tech}
+                  variants={prefersReducedMotion ? undefined : chipVariants}
+                  className="font-mono px-2.5 py-1 bg-gray-50 border border-gray-200/70 text-gray-700 text-[11px] font-medium rounded-lg shadow-sm hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-700 transition-colors"
+                >
+                  {tech}
+                </motion.span>
+              ))}
+              {isMobile && project.technologies.length > 3 && (
+                <motion.span
+                  variants={prefersReducedMotion ? undefined : chipVariants}
+                  className="font-mono px-2.5 py-1 bg-gray-50 border border-gray-200/70 text-gray-500 text-[11px] font-medium rounded-lg shadow-sm"
+                >
+                  +{project.technologies.length - 3}
+                </motion.span>
+              )}
+            </motion.div>
+
+            {/* Key Highlights */}
+            <motion.div
+              variants={prefersReducedMotion ? undefined : chipGroupVariants}
+              className="space-y-2 pt-2 border-t border-gray-100"
+            >
+              <motion.h4
+                variants={prefersReducedMotion ? undefined : itemVariants}
+                className="font-mono text-[11px] font-bold text-gray-500 uppercase tracking-wider"
+              >
+                Key Highlights
+              </motion.h4>
+              <div className="space-y-1.5">
+                {project.highlights.slice(0, 3).map((highlight, highlightIndex) => (
+                  <motion.div
+                    key={highlightIndex}
+                    variants={prefersReducedMotion ? undefined : highlightVariants}
+                    className="flex items-center font-sans text-xs text-gray-700"
+                  >
+                    <div className="w-3.5 h-3.5 rounded-full bg-gray-50 border border-gray-200/50 flex items-center justify-center mr-2 flex-shrink-0 group-hover:scale-110 transition-transform">
+                      <div className={`w-1.5 h-1.5 rounded-full ${getColorClass(project.color)}`} />
+                    </div>
+                    <span className="line-clamp-1">{highlight}</span>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        </div>
+      </TiltCard>
+    </motion.div>
+  )
+}
+
 export default function ProjectShowcase() {
   const isMobile = useMobileDetection()
+  const isBelowLg = useMobileDetection(1024)
+  const columns = isMobile ? 1 : isBelowLg ? 2 : 3
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
 
   useEffect(() => {
@@ -51,163 +331,16 @@ export default function ProjectShowcase() {
   return (
     <div className="w-full">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-        {projects.map((project, index) => {
-          const Icon = typeIcons[project.type]
-          
-          return (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
-              className="h-full"
-            >
-              <TiltCard
-                maxTilt={5}
-                glareOpacity={0.15}
-                className="group relative bg-white rounded-3xl p-3 sm:p-4 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_14px_28px_rgba(245,158,11,0.12)] transition-all duration-300 flex flex-col justify-between h-full"
-              >
-                <div>
-                  {/* Sunken Bezel Display Frame with Shimmer Sheen */}
-                  <div className="p-1.5 rounded-2xl bg-gray-50 border border-gray-100 mb-4 overflow-hidden">
-                    <div 
-                      className="shimmer-hover-trigger relative h-44 sm:h-48 md:h-52 overflow-hidden rounded-xl cursor-pointer"
-                      onClick={() => setSelectedProject(project)}
-                    >
-                      <img
-                        src={project.image.replace('.webp', '-thumb.webp')}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        alt={`${project.title} - ${project.description.substring(0, 100)}`}
-                        loading="lazy"
-                        decoding="async"
-                        width="400"
-                        height="225"
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement
-                          if (!target.dataset.triedOriginal) {
-                            target.dataset.triedOriginal = 'true'
-                            target.src = project.image
-                            return
-                          }
-                          target.onerror = null;
-                          target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300"%3E%3Crect fill="%23374151" width="400" height="300"/%3E%3Ctext fill="%239CA3AF" font-family="sans-serif" font-size="18" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EImage unavailable%3C/text%3E%3C/svg%3E'
-                        }}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 via-transparent to-transparent opacity-60" />
-                      
-                      {/* Click to zoom overlay */}
-                      <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
-                        <div className="p-2.5 bg-white/95 backdrop-blur-md rounded-full shadow-lg text-gray-900 transform scale-90 group-hover:scale-100 transition-transform duration-300 flex items-center gap-1.5 px-3.5">
-                          <ZoomIn size={16} className="text-amber-600" />
-                          <span className="text-xs font-bold font-sans">Details</span>
-                        </div>
-                      </div>
-
-                      {/* Project Type Badge */}
-                      <div className={`absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full text-white text-xs font-bold font-mono tracking-wide shadow-md ${getTypeClass(project.type)}`}>
-                        <Icon size={12} />
-                        <span>{project.type.charAt(0).toUpperCase() + project.type.slice(1)}</span>
-                      </div>
-
-                      {/* Action Buttons with Spring Feedback */}
-                      <div className="absolute top-3 right-3 flex gap-2 z-20">
-                        {project.demoUrl && (
-                          <motion.button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              if (project.demoUrl !== '#') {
-                                window.open(project.demoUrl, '_blank')
-                              }
-                            }}
-                            disabled={project.demoUrl === '#'}
-                            title={project.demoUrl === '#' ? `${project.title} demo coming soon!` : `View live demo of ${project.title}`}
-                            aria-label={`View live demo of ${project.title}`}
-                            className={`p-2 rounded-full bg-white/95 backdrop-blur-md text-gray-800 shadow-sm border border-gray-100 transition-all duration-300 ${project.demoUrl === '#' ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-md hover:text-amber-600 hover:scale-110'}`}
-                            whileHover={project.demoUrl !== '#' ? { scale: 1.15 } : {}}
-                            whileTap={project.demoUrl !== '#' ? { scale: 0.92 } : {}}
-                          >
-                            <ExternalLink size={15} />
-                          </motion.button>
-                        )}
-                        {project.githubUrl && (
-                          <motion.button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              if (project.githubUrl !== '#') {
-                                window.open(project.githubUrl, '_blank')
-                              }
-                            }}
-                            disabled={project.githubUrl === '#'}
-                            title={project.githubUrl === '#' ? `Source code is private` : `View source code of ${project.title}`}
-                            aria-label={`View source code of ${project.title}`}
-                            className={`p-2 rounded-full bg-white/95 backdrop-blur-md text-gray-800 shadow-sm border border-gray-100 transition-all duration-300 ${project.githubUrl === '#' ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-md hover:text-amber-600 hover:scale-110'}`}
-                            whileHover={project.githubUrl !== '#' ? { scale: 1.15 } : {}}
-                            whileTap={project.githubUrl !== '#' ? { scale: 0.92 } : {}}
-                          >
-                            <GithubIcon size={15} />
-                          </motion.button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Project Content */}
-                  <div className="px-2 pb-2">
-                    <h3 className="font-display text-base sm:text-lg md:text-xl font-bold text-gray-900 mb-2 group-hover:text-amber-600 transition-colors duration-300 leading-snug tracking-tight">
-                      {project.title}
-                    </h3>
-                    <p className="font-sans text-xs sm:text-sm text-gray-600 leading-relaxed mb-4 line-clamp-3">
-                      {project.description}
-                    </p>
-
-                    {/* Technologies Chips */}
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      {project.technologies.slice(0, isMobile ? 3 : project.technologies.length).map((tech, techIndex) => (
-                        <motion.span
-                          key={tech}
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          whileInView={{ opacity: 1, scale: 1 }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 0.3, delay: techIndex * 0.05 }}
-                          className="font-mono px-2.5 py-1 bg-gray-50 border border-gray-200/70 text-gray-700 text-[11px] font-medium rounded-lg shadow-sm hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-700 transition-colors"
-                        >
-                          {tech}
-                        </motion.span>
-                      ))}
-                      {isMobile && project.technologies.length > 3 && (
-                        <span className="font-mono px-2.5 py-1 bg-gray-50 border border-gray-200/70 text-gray-500 text-[11px] font-medium rounded-lg shadow-sm">
-                          +{project.technologies.length - 3}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Key Highlights */}
-                    <div className="space-y-2 pt-2 border-t border-gray-100">
-                      <h4 className="font-mono text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                        Key Highlights
-                      </h4>
-                      <div className="space-y-1.5">
-                        {project.highlights.slice(0, 3).map((highlight, highlightIndex) => (
-                          <div
-                            key={highlightIndex}
-                            className="flex items-center font-sans text-xs text-gray-700"
-                          >
-                            <div className="w-3.5 h-3.5 rounded-full bg-gray-50 border border-gray-200/50 flex items-center justify-center mr-2 flex-shrink-0 group-hover:scale-110 transition-transform">
-                              <div className={`w-1.5 h-1.5 rounded-full ${getColorClass(project.color)}`} />
-                            </div>
-                            <span className="line-clamp-1">{highlight}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </TiltCard>
-            </motion.div>
-          )
-        })}
+        {projects.map((project, index) => (
+          <ProjectCard
+            key={project.id}
+            project={project}
+            index={index}
+            columns={columns}
+            isMobile={isMobile}
+            onSelect={setSelectedProject}
+          />
+        ))}
       </div>
 
       {/* View All Projects Button */}

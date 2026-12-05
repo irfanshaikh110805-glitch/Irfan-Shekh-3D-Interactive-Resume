@@ -1,4 +1,3 @@
-import { Handler } from '@netlify/functions'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Rule-based chatbot fallback responses
@@ -54,52 +53,47 @@ const getBotResponseFallback = (message: string): string => {
   return "I'm here to help you learn about Irfan! You can ask me about:\n\n• His skills and technologies\n• Projects he's built\n• Education and background\n• How to contact him\n• His availability for work\n\nWhat would you like to know?"
 }
 
-export const handler: Handler = async (event) => {
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Content-Type': 'application/json'
-  }
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json'
+}
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders })
+
+export default async (req: Request) => {
   // Handle CORS preflight
-  if (event.httpMethod === 'OPTIONS') {
-    return {
-      statusCode: 200,
-      headers: corsHeaders,
-      body: ''
-    }
+  if (req.method === 'OPTIONS') {
+    return new Response('', { status: 200, headers: corsHeaders })
   }
 
   // Only allow POST
-  if (event.httpMethod !== 'POST') {
-    return {
-      statusCode: 405,
-      headers: corsHeaders,
-      body: JSON.stringify({ response: 'Method not allowed' })
-    }
+  if (req.method !== 'POST') {
+    return json({ response: 'Method not allowed' }, 405)
   }
 
   try {
-    const body = JSON.parse(event.body || '{}')
-    
+    const raw = await req.text()
+    const body = JSON.parse(raw || '{}')
+
     if (!body.message) {
-      return {
-        statusCode: 400,
-        headers: corsHeaders,
-        body: JSON.stringify({ 
-          response: "I didn't receive your message correctly. Please try again!" 
-        })
-      }
+      return json({ response: "I didn't receive your message correctly. Please try again!" }, 400)
     }
 
     const { message } = body
+    // Injected at runtime by Netlify AI Gateway
     const apiKey = process.env.GEMINI_API_KEY
+    const baseUrl = process.env.GOOGLE_GEMINI_BASE_URL
 
     if (apiKey) {
       try {
         const genAI = new GoogleGenerativeAI(apiKey)
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
+        const model = genAI.getGenerativeModel(
+          { model: 'gemini-flash-latest' },
+          baseUrl ? { baseUrl } : undefined
+        )
 
         const prompt = `You are Irfan's AI Assistant for his 3D Interactive Portfolio. 
         Your goal is to answer questions about Irfan's skills, projects, and experience.
@@ -125,36 +119,24 @@ export const handler: Handler = async (event) => {
         const result = await model.generateContent(prompt)
         const responseText = result.response.text()
 
-        return {
-          statusCode: 200,
-          headers: corsHeaders,
-          body: JSON.stringify({ response: responseText })
-        }
+        return json({ response: responseText })
       } catch (aiError) {
         console.error('Gemini API call failed, falling back to rule-based response:', aiError)
       }
     }
 
     // Fallback if apiKey is not defined or API call failed
-    const response = getBotResponseFallback(message)
-    
-    return {
-      statusCode: 200,
-      headers: corsHeaders,
-      body: JSON.stringify({ response })
-    }
-
+    return json({ response: getBotResponseFallback(message) })
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : "Unknown error"
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('Bot Handler Error:', error)
-    
-    return {
-      statusCode: 500,
-      headers: corsHeaders,
-      body: JSON.stringify({ 
-        response: "I encountered a problem while processing your request. Please try again!",
+
+    return json(
+      {
+        response: 'I encountered a problem while processing your request. Please try again!',
         error: errorMessage
-      })
-    }
+      },
+      500
+    )
   }
 }
