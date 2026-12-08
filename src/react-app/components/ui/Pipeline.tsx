@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -50,6 +51,7 @@ export interface PipelineNode {
   icon?: PipelineIconName | React.ReactNode
   duration?: number
   // Optional metadata for rich interactive inspection
+  fullTitle?: string
   period?: string
   organization?: string
   details?: string
@@ -106,10 +108,21 @@ interface PositionedEdge {
   from: string
   to: string
   d: string
-  lengthEstimate: number
 }
 
-const BUILTIN_ICONS: Record<PipelineIconName, React.ComponentType<{ size?: number; className?: string }>> = {
+interface ActiveTask {
+  kind: 'node' | 'edge' | 'rest' | 'kickoff'
+  id: string
+  timerId: number
+  startedAt: number
+  duration: number
+  callback: () => void
+}
+
+const BUILTIN_ICONS: Record<
+  PipelineIconName,
+  React.ComponentType<{ size?: number; className?: string }>
+> = {
   zap: Zap,
   search: Search,
   sparkles: Sparkles,
@@ -162,22 +175,19 @@ function buildRoundedOrthogonalPath(
   x2: number,
   y2: number,
   orientation: 'horizontal' | 'vertical'
-): { d: string; lengthEstimate: number } {
+): string {
   const dx = x2 - x1
   const dy = y2 - y1
 
   if (orientation === 'horizontal') {
     if (Math.abs(dy) < 2) {
-      return {
-        d: `M ${x1} ${y1} L ${x2} ${y2}`,
-        lengthEstimate: Math.abs(dx),
-      }
+      return `M ${x1} ${y1} L ${x2} ${y2}`
     }
     const midX = x1 + dx * 0.5
-    const r = Math.min(14, Math.abs(dx) * 0.25, Math.abs(dy) * 0.45)
+    const r = Math.min(12, Math.abs(dx) * 0.25, Math.abs(dy) * 0.45)
     const signY = dy > 0 ? 1 : -1
     const signX = dx >= 0 ? 1 : -1
-    const d = [
+    return [
       `M ${x1} ${y1}`,
       `L ${midX - r * signX} ${y1}`,
       `Q ${midX} ${y1} ${midX} ${y1 + r * signY}`,
@@ -185,21 +195,16 @@ function buildRoundedOrthogonalPath(
       `Q ${midX} ${y2} ${midX + r * signX} ${y2}`,
       `L ${x2} ${y2}`,
     ].join(' ')
-    return { d, lengthEstimate: Math.abs(dx) + Math.abs(dy) }
   }
 
-  // Vertical orientation
   if (Math.abs(dx) < 2) {
-    return {
-      d: `M ${x1} ${y1} L ${x2} ${y2}`,
-      lengthEstimate: Math.abs(dy),
-    }
+    return `M ${x1} ${y1} L ${x2} ${y2}`
   }
   const midY = y1 + dy * 0.5
-  const r = Math.min(14, Math.abs(dy) * 0.25, Math.abs(dx) * 0.45)
+  const r = Math.min(12, Math.abs(dy) * 0.25, Math.abs(dx) * 0.45)
   const signX = dx > 0 ? 1 : -1
   const signY = dy >= 0 ? 1 : -1
-  const d = [
+  return [
     `M ${x1} ${y1}`,
     `L ${x1} ${midY - r * signY}`,
     `Q ${x1} ${midY} ${x1 + r * signX} ${midY}`,
@@ -207,7 +212,6 @@ function buildRoundedOrthogonalPath(
     `Q ${x2} ${midY} ${x2} ${midY + r * signY}`,
     `L ${x2} ${y2}`,
   ].join(' ')
-  return { d, lengthEstimate: Math.abs(dx) + Math.abs(dy) }
 }
 
 const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
@@ -239,7 +243,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
   ref
 ) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [containerWidth, setContainerWidth] = useState<number>(880)
+  const [containerWidth, setContainerWidth] = useState<number | null>(null)
   const [inView, setInView] = useState<boolean>(false)
   const [isPlaying, setIsPlaying] = useState<boolean>(autoplay)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -248,23 +252,106 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
   const [nodeStates, setNodeStates] = useState<Record<string, NodeState>>({})
   const [edgeStates, setEdgeStates] = useState<Record<string, EdgeState>>({})
 
-  const timersRef = useRef<number[]>([])
+  // Stable refs so callback/prop identity changes never reset a running pipeline
+  const onNodeCompleteRef = useRef(onNodeComplete)
+  onNodeCompleteRef.current = onNodeComplete
+  const onNodeSelectRef = useRef(onNodeSelect)
+  onNodeSelectRef.current = onNodeSelect
+
+  const activeTasksRef = useRef<Map<string, ActiveTask>>(new Map())
+  const pausedTasksRef = useRef<
+    Array<{
+      taskKey: string
+      kind: ActiveTask['kind']
+      id: string
+      remaining: number
+      callback: () => void
+    }>
+  >([])
   const nodeStatesRef = useRef<Record<string, NodeState>>({})
   const edgeStatesRef = useRef<Record<string, EdgeState>>({})
   const isPlayingRef = useRef<boolean>(isPlaying)
-  const hasStartedOnceRef = useRef<boolean>(false)
+  const hasStartedRef = useRef<boolean>(false)
   const runGenerationRef = useRef<number>(0)
 
   isPlayingRef.current = isPlaying
 
-  const clearAllTimers = useCallback(() => {
-    for (const id of timersRef.current) {
-      window.clearTimeout(id)
+  const clearActiveTimers = useCallback(() => {
+    for (const task of activeTasksRef.current.values()) {
+      window.clearTimeout(task.timerId)
     }
-    timersRef.current = []
+    activeTasksRef.current.clear()
   }, [])
 
+  const scheduleTask = useCallback(
+    (
+      taskKey: string,
+      kind: ActiveTask['kind'],
+      id: string,
+      duration: number,
+      gen: number,
+      callback: () => void
+    ) => {
+      const existing = activeTasksRef.current.get(taskKey)
+      if (existing) {
+        window.clearTimeout(existing.timerId)
+      }
+      const safeDuration = Math.max(16, duration)
+      const startedAt = performance.now()
+      const timerId = window.setTimeout(() => {
+        activeTasksRef.current.delete(taskKey)
+        if (runGenerationRef.current !== gen || !isPlayingRef.current) return
+        callback()
+      }, safeDuration)
+
+      activeTasksRef.current.set(taskKey, {
+        kind,
+        id,
+        timerId,
+        startedAt,
+        duration: safeDuration,
+        callback,
+      })
+    },
+    []
+  )
+
+  const pauseTasks = useCallback(() => {
+    const now = performance.now()
+    const snapshot: typeof pausedTasksRef.current = []
+    for (const [taskKey, task] of activeTasksRef.current.entries()) {
+      window.clearTimeout(task.timerId)
+      const elapsed = now - task.startedAt
+      const remaining = Math.max(40, Math.round(task.duration - elapsed))
+      snapshot.push({
+        taskKey,
+        kind: task.kind,
+        id: task.id,
+        remaining,
+        callback: task.callback,
+      })
+    }
+    activeTasksRef.current.clear()
+    pausedTasksRef.current = snapshot
+  }, [])
+
+  const resumeTasks = useCallback(() => {
+    const gen = runGenerationRef.current
+    const pending = pausedTasksRef.current
+    pausedTasksRef.current = []
+    for (const item of pending) {
+      scheduleTask(item.taskKey, item.kind, item.id, item.remaining, gen, item.callback)
+    }
+    return pending.length > 0
+  }, [scheduleTask])
+
   // Build adjacency & layers
+  const graphSignature = useMemo(() => {
+    const nodeSig = nodes.map((n) => n.id).join('|')
+    const edgeSig = edges.map(([f, t]) => `${f}->${t}`).join('|')
+    return `${nodeSig}::${edgeSig}`
+  }, [nodes, edges])
+
   const graph = useMemo(() => {
     const nodeMap = new Map<string, PipelineNode>()
     for (const n of nodes) nodeMap.set(n.id, n)
@@ -275,6 +362,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
       incoming.set(n.id, [])
       outgoing.set(n.id, [])
     }
+
     const validEdges: [string, string][] = []
     for (const [from, to] of edges) {
       if (nodeMap.has(from) && nodeMap.has(to) && from !== to) {
@@ -356,10 +444,11 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
       upstream,
       downstream,
     }
-  }, [nodes, edges])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graphSignature])
 
-  // Observe container size
-  useEffect(() => {
+  // Measure container width synchronously on mount and on resize
+  useLayoutEffect(() => {
     const el = containerRef.current
     if (!el) return
     const updateWidth = () => {
@@ -393,29 +482,31 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
       ([entry]) => {
         setInView(entry.isIntersecting)
       },
-      { threshold: 0.15 }
+      { threshold: 0.05 }
     )
     io.observe(el)
     return () => io.disconnect()
   }, [])
 
+  const effectiveContainerWidth = containerWidth ?? 960
+
   // Determine layout orientation & coordinates
   const layout = useMemo(() => {
     const padX = 24
     const padY = 24
-    const colGap = 48
+    const colGap = 44
     const rowGap = 24
     const nodeHeight = 76
 
-    const minColWidth = 152
+    const minColWidth = 168
     const minNeededForHorizontal =
       padX * 2 +
       graph.layerCount * minColWidth +
-      Math.max(0, graph.layerCount - 1) * 32
+      Math.max(0, graph.layerCount - 1) * colGap
 
     const orientation: 'horizontal' | 'vertical' =
       direction === 'auto'
-        ? containerWidth >= minNeededForHorizontal
+        ? effectiveContainerWidth >= minNeededForHorizontal
           ? 'horizontal'
           : 'vertical'
         : direction
@@ -426,7 +517,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
     if (orientation === 'horizontal') {
       const availableForNodes = Math.max(
         320,
-        containerWidth - padX * 2 - Math.max(0, graph.layerCount - 1) * colGap
+        effectiveContainerWidth - padX * 2 - Math.max(0, graph.layerCount - 1) * colGap
       )
       const effectiveNodeWidth = Math.min(
         nodeWidth,
@@ -441,14 +532,16 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
 
       const contentWidth =
         graph.layerCount * effectiveNodeWidth + Math.max(0, graph.layerCount - 1) * colGap
-      const startX = Math.max(padX, (containerWidth - contentWidth) / 2)
-      const contentHeight = maxNodesInLayer * nodeHeight + Math.max(0, maxNodesInLayer - 1) * rowGap
+      const startX = Math.max(padX, (effectiveContainerWidth - contentWidth) / 2)
+      const contentHeight =
+        maxNodesInLayer * nodeHeight + Math.max(0, maxNodesInLayer - 1) * rowGap
       const totalHeight = Math.max(height ?? 0, contentHeight + padY * 2)
       const baseTopY = (totalHeight - contentHeight) / 2
 
       for (let l = 0; l < graph.layerCount; l++) {
         const bucket = graph.layerBuckets.get(l) ?? []
-        const layerHeight = bucket.length * nodeHeight + Math.max(0, bucket.length - 1) * rowGap
+        const layerHeight =
+          bucket.length * nodeHeight + Math.max(0, bucket.length - 1) * rowGap
         const layerStartY = baseTopY + (contentHeight - layerHeight) / 2
         const x = startX + l * (effectiveNodeWidth + colGap)
 
@@ -470,7 +563,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
       const positionedEdges: PositionedEdge[] = graph.validEdges.map(([from, to]) => {
         const src = posMap.get(from)!
         const dst = posMap.get(to)!
-        const { d, lengthEstimate } = buildRoundedOrthogonalPath(
+        const d = buildRoundedOrthogonalPath(
           src.x + src.width,
           src.y + src.height / 2,
           dst.x,
@@ -482,13 +575,12 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
           from,
           to,
           d,
-          lengthEstimate,
         }
       })
 
       return {
         orientation,
-        width: Math.max(containerWidth, contentWidth + padX * 2),
+        width: Math.max(effectiveContainerWidth, contentWidth + padX * 2),
         height: totalHeight,
         nodes: positionedNodes,
         edges: positionedEdges,
@@ -498,20 +590,23 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
     // Vertical layout (compact parallel tiles in narrow containers)
     const vPadX = 16
     const vPadY = 20
-    const vRowGap = 42
+    const vRowGap = 40
     const vColGap = 12
     let currentY = vPadY
 
     for (let l = 0; l < graph.layerCount; l++) {
       const bucket = graph.layerBuckets.get(l) ?? []
       const count = Math.max(1, bucket.length)
-      const maxTileWidth = Math.min(340, containerWidth - vPadX * 2)
+      const maxTileWidth = Math.min(340, effectiveContainerWidth - vPadX * 2)
       const tileWidth =
         count === 1
           ? Math.min(Math.max(nodeWidth, 250), maxTileWidth)
-          : Math.max(132, Math.floor((containerWidth - vPadX * 2 - (count - 1) * vColGap) / count))
+          : Math.max(
+              132,
+              Math.floor((effectiveContainerWidth - vPadX * 2 - (count - 1) * vColGap) / count)
+            )
       const rowWidth = count * tileWidth + Math.max(0, count - 1) * vColGap
-      const rowStartX = Math.max(vPadX, (containerWidth - rowWidth) / 2)
+      const rowStartX = Math.max(vPadX, (effectiveContainerWidth - rowWidth) / 2)
 
       bucket.forEach((n, idx) => {
         const x = rowStartX + idx * (tileWidth + vColGap)
@@ -534,7 +629,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
     const positionedEdges: PositionedEdge[] = graph.validEdges.map(([from, to]) => {
       const src = posMap.get(from)!
       const dst = posMap.get(to)!
-      const { d, lengthEstimate } = buildRoundedOrthogonalPath(
+      const d = buildRoundedOrthogonalPath(
         src.x + src.width / 2,
         src.y + src.height,
         dst.x + dst.width / 2,
@@ -546,18 +641,17 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
         from,
         to,
         d,
-        lengthEstimate,
       }
     })
 
     return {
       orientation,
-      width: containerWidth,
+      width: effectiveContainerWidth,
       height: totalHeight,
       nodes: positionedNodes,
       edges: positionedEdges,
     }
-  }, [graph, containerWidth, direction, nodeWidth, height])
+  }, [graph, effectiveContainerWidth, direction, nodeWidth, height])
 
   const setNodeState = useCallback((id: string, state: NodeState) => {
     nodeStatesRef.current = { ...nodeStatesRef.current, [id]: state }
@@ -570,12 +664,13 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
   }, [])
 
   const runPipeline = useCallback(() => {
-    clearAllTimers()
+    clearActiveTimers()
+    pausedTasksRef.current = []
     const gen = ++runGenerationRef.current
-    hasStartedOnceRef.current = true
+    hasStartedRef.current = true
 
     const initNodes: Record<string, NodeState> = {}
-    for (const n of nodes) initNodes[n.id] = 'idle'
+    for (const [id] of graph.nodeMap) initNodes[id] = 'idle'
     const initEdges: Record<string, EdgeState> = {}
     for (const [from, to] of graph.validEdges) initEdges[`${from}->${to}`] = 'idle'
 
@@ -588,14 +683,15 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
 
     const checkAllDone = () => {
       if (runGenerationRef.current !== gen) return
-      const allDone = nodes.every((n) => nodeStatesRef.current[n.id] === 'done')
+      const allDone = Array.from(graph.nodeMap.keys()).every(
+        (id) => nodeStatesRef.current[id] === 'done'
+      )
       if (allDone && loop && isPlayingRef.current) {
-        const t = window.setTimeout(() => {
+        scheduleTask('rest', 'rest', 'rest', Math.max(400, rest), gen, () => {
           if (runGenerationRef.current === gen && isPlayingRef.current) {
             runPipeline()
           }
-        }, Math.max(400, rest))
-        timersRef.current.push(t)
+        })
       }
     }
 
@@ -606,12 +702,14 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
       if (!node) return
 
       setNodeState(id, 'running')
-      const stepDuration = Math.max(250, Math.round((node.duration ?? 1100) * Math.max(0.2, pace)))
+      const stepDuration = Math.max(
+        250,
+        Math.round((node.duration ?? 1100) * Math.max(0.2, pace))
+      )
 
-      const completeTimer = window.setTimeout(() => {
-        if (runGenerationRef.current !== gen) return
+      scheduleTask(`node:${id}`, 'node', id, stepDuration, gen, () => {
         setNodeState(id, 'done')
-        onNodeComplete?.(id)
+        onNodeCompleteRef.current?.(id)
 
         const targets = graph.outgoing.get(id) ?? []
         if (targets.length === 0) {
@@ -623,11 +721,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
           const edgeKey = `${id}->${targetId}`
           setEdgeState(edgeKey, 'flowing')
 
-          const edgeTimer = window.setTimeout(() => {
-            if (runGenerationRef.current !== gen) return
+          scheduleTask(`edge:${edgeKey}`, 'edge', edgeKey, edgeTravelMs, gen, () => {
             setEdgeState(edgeKey, 'done')
 
-            // Start target only when all incoming edges have arrived
             const parents = graph.incoming.get(targetId) ?? []
             const allParentsArrived = parents.every(
               (p) => edgeStatesRef.current[`${p}->${targetId}`] === 'done'
@@ -635,26 +731,34 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
             if (allParentsArrived) {
               startNode(targetId)
             }
-          }, edgeTravelMs)
-          timersRef.current.push(edgeTimer)
+          })
         }
 
         checkAllDone()
-      }, stepDuration)
-      timersRef.current.push(completeTimer)
+      })
     }
 
-    const roots = nodes.filter((n) => (graph.incoming.get(n.id)?.length ?? 0) === 0)
+    const roots = Array.from(graph.nodeMap.values()).filter(
+      (n) => (graph.incoming.get(n.id)?.length ?? 0) === 0
+    )
     if (roots.length === 0) return
 
-    const kickoff = window.setTimeout(() => {
-      if (runGenerationRef.current !== gen) return
+    scheduleTask('kickoff', 'kickoff', 'kickoff', 120, gen, () => {
       for (const root of roots) {
         startNode(root.id)
       }
-    }, 120)
-    timersRef.current.push(kickoff)
-  }, [clearAllTimers, nodes, graph, speed, pace, loop, rest, onNodeComplete, setNodeState, setEdgeState])
+    })
+  }, [
+    clearActiveTimers,
+    scheduleTask,
+    graph,
+    speed,
+    pace,
+    loop,
+    rest,
+    setNodeState,
+    setEdgeState,
+  ])
 
   useImperativeHandle(
     ref,
@@ -665,29 +769,44 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
         runPipeline()
       },
       play: () => {
+        if (isPlayingRef.current && activeTasksRef.current.size > 0) return
         setIsPlaying(true)
         isPlayingRef.current = true
-        runPipeline()
+        const resumed = resumeTasks()
+        if (!resumed) {
+          runPipeline()
+        }
       },
       pause: () => {
         setIsPlaying(false)
         isPlayingRef.current = false
-        clearAllTimers()
+        pauseTasks()
       },
     }),
-    [runPipeline, clearAllTimers]
+    [runPipeline, resumeTasks, pauseTasks]
   )
 
-  // Trigger autoplay when visible
+  // Autoplay when entering/leaving viewport (never double-fires on manual play/run)
   useEffect(() => {
     if (!autoplay) return
-    if (inView && isPlaying) {
-      runPipeline()
-      return () => clearAllTimers()
-    } else if (!inView) {
-      clearAllTimers()
+    if (inView) {
+      if (!isPlayingRef.current) return
+      if (!hasStartedRef.current) {
+        runPipeline()
+      } else if (pausedTasksRef.current.length > 0) {
+        resumeTasks()
+      } else if (activeTasksRef.current.size === 0) {
+        runPipeline()
+      }
+    } else if (hasStartedRef.current && isPlayingRef.current) {
+      pauseTasks()
     }
-  }, [autoplay, inView, isPlaying, runPipeline, clearAllTimers])
+  }, [autoplay, inView, runPipeline, resumeTasks, pauseTasks])
+
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => clearActiveTimers()
+  }, [clearActiveTimers])
 
   // Hover lineage highlighting
   const activeHighlight = useMemo(() => {
@@ -714,11 +833,11 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
         ...style,
       }}
     >
-      {/* Keyframes for border beam */}
+      {/* Keyframes for exact perimeter SVG border beam */}
       <style>{`
-        @keyframes pipeline-beam-spin {
-          0% { transform: translate(-50%, -50%) rotate(0deg); }
-          100% { transform: translate(-50%, -50%) rotate(360deg); }
+        @keyframes pipeline-svg-beam {
+          0% { stroke-dashoffset: 100; }
+          100% { stroke-dashoffset: 0; }
         }
       `}</style>
 
@@ -729,7 +848,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage: `radial-gradient(${
-              isDark ? 'rgba(255,255,255,0.09)' : 'rgba(245,158,11,0.18)'
+              isDark ? 'rgba(255,255,255,0.09)' : 'rgba(245,158,11,0.2)'
             } 1px, transparent 1px)`,
             backgroundSize: '20px 20px',
           }}
@@ -755,7 +874,6 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
               activeHighlight.has(edge.from) &&
               activeHighlight.has(edge.to)
             const isDimmed = activeHighlight !== null && !isHighlighted
-            const dashLen = Math.max(1, Math.ceil(edge.lengthEstimate) + 24)
             const showAccent = state === 'flowing' || state === 'done' || isHighlighted
 
             return (
@@ -766,7 +884,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                   transition: 'opacity 200ms ease',
                 }}
               >
-                {/* Track */}
+                {/* Base Track */}
                 <path
                   d={edge.d}
                   fill="none"
@@ -775,27 +893,28 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {/* Data flow stroke */}
+                {/* Exact Normalized Data Flow Stroke */}
                 <path
                   d={edge.d}
+                  pathLength={100}
                   fill="none"
-                  stroke={isHighlighted ? accentColor : hexToRgba(accentColor, state === 'done' ? 0.85 : 1)}
+                  stroke={
+                    isHighlighted
+                      ? accentColor
+                      : hexToRgba(accentColor, state === 'done' ? 0.85 : 1)
+                  }
                   strokeWidth={isHighlighted ? 2.6 : 2.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={dashLen}
-                  strokeDashoffset={showAccent ? 0 : dashLen}
+                  strokeDasharray={100}
+                  strokeDashoffset={showAccent ? 0 : 100}
                   style={{
                     transition:
                       state === 'flowing'
                         ? `stroke-dashoffset ${edgeTravelSec}s cubic-bezier(0.22, 1, 0.36, 1)`
                         : state === 'idle' && !isHighlighted
-                        ? 'stroke-dashoffset 150ms ease'
-                        : 'stroke-dashoffset 220ms ease',
-                    filter:
-                      state === 'flowing' || isHighlighted
-                        ? `drop-shadow(0 0 6px ${hexToRgba(accentColor, 0.45)})`
-                        : 'none',
+                        ? 'none'
+                        : 'stroke-dashoffset 200ms ease',
                   }}
                 />
               </g>
@@ -812,28 +931,27 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
           const isHighlighted = activeHighlight !== null && activeHighlight.has(node.id)
           const isDimmed = activeHighlight !== null && !isHighlighted
 
-          const subText =
-            isRunning
-              ? 'Running'
-              : isDone && node.status
-              ? node.status
-              : node.description ?? node.status ?? ''
+          const subText = isRunning
+            ? 'Running'
+            : isDone && node.status
+            ? node.status
+            : node.description ?? node.status ?? ''
 
           return (
             <div
               key={node.id}
               role={onNodeSelect ? 'button' : undefined}
               tabIndex={onNodeSelect ? 0 : undefined}
-              onClick={() => onNodeSelect?.(node)}
+              onClick={() => onNodeSelectRef.current?.(node)}
               onKeyDown={(e) => {
-                if (onNodeSelect && (e.key === 'Enter' || e.key === ' ')) {
+                if (onNodeSelectRef.current && (e.key === 'Enter' || e.key === ' ')) {
                   e.preventDefault()
-                  onNodeSelect(node)
+                  onNodeSelectRef.current(node)
                 }
               }}
               onMouseEnter={() => interactive && setHoveredId(node.id)}
               onMouseLeave={() => interactive && setHoveredId(null)}
-              className={`absolute transition-all duration-200 ${
+              className={`absolute transition-[opacity,transform] duration-200 ${
                 onNodeSelect ? 'cursor-pointer' : 'cursor-default'
               }`}
               style={{
@@ -846,29 +964,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                 transform: isHighlighted || isSelected ? 'translateY(-2px)' : 'translateY(0px)',
               }}
             >
-              {/* Animated Beam around border when running */}
-              {isRunning && beam && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-[2px] z-0 overflow-hidden"
-                  style={{ borderRadius: radius + 2 }}
-                >
-                  <div
-                    className="absolute left-1/2 top-1/2 w-[260%] aspect-square"
-                    style={{
-                      background: `conic-gradient(from 0deg, transparent 0deg, transparent 250deg, ${hexToRgba(
-                        accentColor,
-                        0.45
-                      )} 300deg, ${accentColor} 345deg, transparent 360deg)`,
-                      animation: 'pipeline-beam-spin 1.4s linear infinite',
-                    }}
-                  />
-                </div>
-              )}
-
               {/* Card Body */}
               <div
-                className="relative z-10 flex h-full w-full items-center gap-3 px-3.5 py-2.5"
+                className="relative flex h-full w-full items-center gap-3 px-3.5 py-2.5"
                 style={{
                   backgroundColor: resolvedNodeBg,
                   borderRadius: radius,
@@ -878,18 +976,18 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                       : isRunning && !beam
                       ? accentColor
                       : isRunning
-                      ? hexToRgba(accentColor, 0.35)
+                      ? hexToRgba(accentColor, 0.32)
                       : isDone
-                      ? hexToRgba(accentColor, 0.45)
+                      ? hexToRgba(accentColor, 0.48)
                       : baseBorderColor
                   }`,
                   boxShadow: isRunning
-                    ? `0 8px 24px -6px ${hexToRgba(accentColor, 0.32)}, 0 2px 8px rgba(0,0,0,0.04)`
+                    ? `0 8px 20px -6px ${hexToRgba(accentColor, 0.28)}, 0 2px 6px rgba(0,0,0,0.04)`
                     : isSelected || isHighlighted
-                    ? `0 10px 24px -8px ${hexToRgba(accentColor, 0.28)}, 0 2px 6px rgba(0,0,0,0.05)`
+                    ? `0 8px 20px -6px ${hexToRgba(accentColor, 0.24)}, 0 2px 6px rgba(0,0,0,0.05)`
                     : isDark
                     ? '0 4px 16px rgba(0,0,0,0.35)'
-                    : '-3px -3px 10px rgba(255,255,255,0.95), 4px 6px 14px rgba(0,0,0,0.05)',
+                    : '0 2px 10px rgba(0,0,0,0.04)',
                 }}
               >
                 {/* Icon Box */}
@@ -905,7 +1003,7 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                           : 'rgba(249,250,251,1)',
                       border: `1px solid ${
                         isRunning || isDone || isSelected
-                          ? hexToRgba(accentColor, 0.3)
+                          ? hexToRgba(accentColor, 0.32)
                           : isDark
                           ? 'rgba(255,255,255,0.08)'
                           : 'rgba(229,231,235,0.9)'
@@ -932,23 +1030,24 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                   )}
                   {isRunning && (
                     <span
-                      className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full animate-ping"
-                      style={{ backgroundColor: accentColor }}
+                      className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full"
+                      style={{
+                        backgroundColor: accentColor,
+                        boxShadow: `0 0 0 2px ${resolvedNodeBg}`,
+                      }}
                     />
                   )}
                 </div>
 
                 {/* Text */}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <p
-                      className="truncate text-[13px] font-display font-bold leading-tight"
-                      style={{ color: resolvedTextColor }}
-                      title={node.title}
-                    >
-                      {node.title}
-                    </p>
-                  </div>
+                  <p
+                    className="truncate text-[13px] font-display font-bold leading-tight"
+                    style={{ color: resolvedTextColor }}
+                    title={node.title}
+                  >
+                    {node.title}
+                  </p>
                   {subText && (
                     <p
                       className="mt-0.5 truncate text-[11.5px] font-sans leading-snug transition-colors duration-200"
@@ -968,6 +1067,36 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                   )}
                 </div>
               </div>
+
+              {/* Precision SVG Border Beam aligned exactly to card border */}
+              {isRunning && beam && (
+                <svg
+                  aria-hidden="true"
+                  width={width}
+                  height={nodeH}
+                  viewBox={`0 0 ${width} ${nodeH}`}
+                  className="pointer-events-none absolute inset-0 z-20 overflow-visible"
+                >
+                  <rect
+                    x={0.75}
+                    y={0.75}
+                    width={width - 1.5}
+                    height={nodeH - 1.5}
+                    rx={Math.max(2, radius - 0.75)}
+                    ry={Math.max(2, radius - 0.75)}
+                    fill="none"
+                    stroke={accentColor}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray="24 76"
+                    style={{
+                      animation: 'pipeline-svg-beam 1.4s linear infinite',
+                      animationPlayState: isPlaying ? 'running' : 'paused',
+                    }}
+                  />
+                </svg>
+              )}
             </div>
           )
         })}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   Brain,
@@ -17,6 +17,7 @@ const CAREER_NODES: PipelineNode[] = [
   {
     id: 'bca-start',
     title: 'Started BCA',
+    fullTitle: 'Started BCA — Smt. Kumudben Darbar College',
     description: 'Smt. Kumudben Darbar College',
     status: 'CS, DSA & AI Core · 2023',
     icon: 'graduation',
@@ -31,6 +32,7 @@ const CAREER_NODES: PipelineNode[] = [
   {
     id: 'skdc-intern',
     title: 'Full-Stack Intern',
+    fullTitle: 'Full-Stack Development Intern — Smt. Kumudben Darbar College',
     description: 'SKDC Academic Lab',
     status: 'Flask & MySQL · -30% Load',
     icon: 'code',
@@ -45,6 +47,7 @@ const CAREER_NODES: PipelineNode[] = [
   {
     id: 'mtd-intern',
     title: 'Java Full Stack',
+    fullTitle: 'Java Full Stack Intern — MTD, Mysuru',
     description: 'MTD, Mysuru',
     status: 'React · Spring Boot · Mongo',
     icon: 'database',
@@ -59,6 +62,7 @@ const CAREER_NODES: PipelineNode[] = [
   {
     id: 'skillcraft-intern',
     title: 'ML Engineering',
+    fullTitle: 'Machine Learning Intern — SkillCraft Technology',
     description: 'SkillCraft Technology',
     status: 'Classification & Eval',
     icon: 'brain',
@@ -73,6 +77,7 @@ const CAREER_NODES: PipelineNode[] = [
   {
     id: 'bca-graduate',
     title: 'BCA Graduate',
+    fullTitle: 'BCA Graduate — Industry-Ready Professional',
     description: 'Industry-Ready Engineer',
     status: '9+ Projects · 3 Internships',
     icon: 'rocket',
@@ -106,7 +111,8 @@ export default function Timeline3D() {
   const pipelineRef = useRef<PipelineHandle>(null)
   const [selectedId, setSelectedId] = useState<string>('bca-graduate')
   const [isPaused, setIsPaused] = useState<boolean>(false)
-  const [lastCompletedId, setLastCompletedId] = useState<string | null>(null)
+  const [completedCount, setCompletedCount] = useState<number>(0)
+  const [lastCompletedTitle, setLastCompletedTitle] = useState<string | null>(null)
 
   const selectedNode = useMemo(
     () => CAREER_NODES.find((n) => n.id === selectedId) ?? CAREER_NODES[0],
@@ -114,6 +120,21 @@ export default function Timeline3D() {
   )
 
   const SelectedIcon = DETAIL_ICONS[selectedNode.id] ?? Rocket
+
+  const handleNodeSelect = useCallback((node: PipelineNode) => {
+    setSelectedId(node.id)
+  }, [])
+
+  const handleNodeComplete = useCallback((id: string) => {
+    const matched = CAREER_NODES.find((n) => n.id === id)
+    if (matched) {
+      setLastCompletedTitle(matched.title)
+    }
+    setCompletedCount((prev) => {
+      if (id === 'bca-start') return 1
+      return Math.min(CAREER_NODES.length, prev + 1)
+    })
+  }, [])
 
   const handleTogglePlay = () => {
     if (isPaused) {
@@ -127,7 +148,8 @@ export default function Timeline3D() {
 
   const handleReplay = () => {
     setIsPaused(false)
-    setLastCompletedId(null)
+    setCompletedCount(0)
+    setLastCompletedTitle(null)
     pipelineRef.current?.run()
   }
 
@@ -156,10 +178,10 @@ export default function Timeline3D() {
         </p>
       </div>
 
-      {/* Pipeline Workspace Card */}
-      <div className="bg-white/95 rounded-3xl border border-gray-200/80 shadow-[-4px_-4px_14px_rgba(255,255,255,1),6px_10px_28px_rgba(0,0,0,0.06)] overflow-hidden">
+      {/* Pipeline Workspace Card (opaque bg-white keeps canvas clean over background effects) */}
+      <div className="bg-white rounded-3xl border border-gray-200/80 shadow-[-4px_-4px_14px_rgba(255,255,255,1),6px_10px_28px_rgba(0,0,0,0.06)] overflow-hidden">
         {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/70">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/90">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
               {!isPaused && (
@@ -174,11 +196,13 @@ export default function Timeline3D() {
             <span className="font-mono text-xs font-semibold text-gray-700 tracking-tight">
               career_pipeline.dag
             </span>
-            {lastCompletedId && (
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-amber-50 text-amber-700 border border-amber-200/60">
-                last: {CAREER_NODES.find((n) => n.id === lastCompletedId)?.title}
-              </span>
-            )}
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-amber-50 text-amber-700 border border-amber-200/60">
+              {completedCount === CAREER_NODES.length
+                ? '5/5 stages complete'
+                : lastCompletedTitle
+                ? `${completedCount}/5 · ${lastCompletedTitle}`
+                : 'initializing…'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -207,7 +231,7 @@ export default function Timeline3D() {
         </div>
 
         {/* Interactive Pipeline Graph */}
-        <div className="bg-gradient-to-b from-gray-50/60 to-white px-2 sm:px-4 py-4 sm:py-6">
+        <div className="bg-gradient-to-b from-gray-50/70 to-white px-2 sm:px-4 py-4 sm:py-6">
           <Pipeline
             ref={pipelineRef}
             nodes={CAREER_NODES}
@@ -229,8 +253,8 @@ export default function Timeline3D() {
             grid={true}
             interactive={true}
             selectedId={selectedId}
-            onNodeSelect={(node) => setSelectedId(node.id)}
-            onNodeComplete={(id) => setLastCompletedId(id)}
+            onNodeSelect={handleNodeSelect}
+            onNodeComplete={handleNodeComplete}
           />
         </div>
 
@@ -253,7 +277,9 @@ export default function Timeline3D() {
                 >
                   <span
                     className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-white text-gray-500 border border-gray-200/70'
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white text-gray-500 border border-gray-200/70'
                     }`}
                   >
                     0{index + 1}
@@ -282,7 +308,7 @@ export default function Timeline3D() {
                     </span>
                   </div>
                   <h4 className="text-lg sm:text-xl font-display font-bold text-gray-900">
-                    {selectedNode.title} — {selectedNode.organization?.split(' · ')[0]}
+                    {selectedNode.fullTitle ?? selectedNode.title}
                   </h4>
                 </div>
               </div>
