@@ -2,8 +2,10 @@ export interface Project {
   id: string
   title: string
   description: string
+  fullDescription?: string
   type: 'web' | 'mobile' | 'fullstack'
   technologies: string[]
+  fullTechnologies?: string[]
   image: string
   demoUrl?: string
   githubUrl?: string
@@ -48,18 +50,35 @@ export const projects: Project[] = [
   },
   {
     id: '3',
-    title: 'AI Healthcare Assistant Web App',
-    description: 'Built a Flask-based AI healthcare assistant using NLP logic and REST APIs to provide automated medical guidance for common health queries.',
-    type: 'web',
-    technologies: ['Python', 'Flask', 'NLP', 'REST APIs'],
+    title: 'MediGuardian AI — Full-Stack Clinical Health Platform',
+    description: 'Full-stack AI-assisted healthcare hub uniting clinical lab OCR with strict data provenance, DICOM imaging, skin lesion screening, interactive 3D WebGL anatomy, encrypted WebRTC telemedicine, and SMART on FHIR interoperability across 18 integrated tools.',
+    fullDescription: 'Built MediGuardian AI (v7.0), a multi-service healthcare platform with a React 18 frontend, Node.js/Express API backend, Python/Flask AI microservice, and Supabase PostgreSQL database with Row-Level Security (RLS). Integrates 18 clinical & educational workflow modules—including guided symptom triage across 500+ reference conditions, LOINC/UCUM lab report OCR with SHA-256 deduplication and PDF export, DICOM imaging review, ABCDE skin lesion screening, RxNorm & openFDA medication safety checks, PHQ-9 mental health wellness tracking, an interactive Three.js 3D anatomy atlas, encrypted WebRTC video consultations, and a SMART on FHIR / HL7 v2 interoperability hub secured with BYOK encrypted AI API keys and country-aware emergency SOS alerts.',
+    type: 'fullstack',
+    technologies: ['React 18', 'Node.js', 'Express', 'Python', 'Flask', 'Supabase', 'Three.js (WebGL)', 'WebRTC', 'Socket.IO', 'Tailwind CSS', 'SMART on FHIR'],
+    fullTechnologies: ['React 18', 'Vite 6', 'Tailwind CSS', 'TanStack Query', 'Three.js', 'Node.js', 'Express', 'Python', 'Flask', 'Supabase (PostgreSQL + RLS)', 'Socket.IO', 'WebRTC', 'jsPDF', 'Tesseract.js', 'dicom-parser', 'ioredis'],
     image: '/medigu.webp',
     demoUrl: 'https://mediguardian-frontend.onrender.com',
     githubUrl: 'https://github.com/irfanshaikh110805-glitch/mediguardian-ai',
     highlights: [
-      'NLP Integration',
-      'Medical Guidance',
-      'REST API',
-      'Flask Backend'
+      'AI Symptom Checker (500+ reference conditions & triage)',
+      'AI Lab Report OCR (LOINC/UCUM, SHA-256 provenance & PDF export)',
+      'AI Medical Imaging (DICOM viewer & X-ray / CT / MRI workflows)',
+      'AI-Assisted Skin Analysis (computer-vision dermatology screening)',
+      'Mole Monitoring (clinical ABCDE rule & progression tracking)',
+      'Interactive 3D Anatomy Atlas (Three.js / WebGL organ explorer)',
+      'Smart Medication Tracker (RxNorm & openFDA safety alerts)',
+      'Prescription & Medication Manager (Rx digitization & refills)',
+      'Telemedicine & Consultations (encrypted WebRTC video & Socket.IO)',
+      'Clinical Decision Support (CDS guidelines & care-gap detection)',
+      'Healthcare Interoperability Hub (SMART on FHIR, CDS Hooks 2.0 & HL7 v2)',
+      'Mental Health & Wellness (PHQ-9 tracking & guided stress relief)',
+      'AI Health Coach (personalized milestones & habit coaching)',
+      'AI Nutrition & Meal Planner (macro tracking & meal plans)',
+      'Family Health Management (dependent & elderly caregiver profiles)',
+      'Health Insurance Wallet (policy cards, coverage & claims)',
+      'Clinical Reminders (multi-channel dose & appointment alerts)',
+      'Global Outbreak Tracker (real-time epidemiological heatmaps)',
+      'Country-Aware SOS (112/911), Supabase RLS & BYOK AES Security'
     ],
     color: '#f59e0b'
   },

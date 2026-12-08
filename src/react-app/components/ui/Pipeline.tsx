@@ -452,14 +452,19 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
     const el = containerRef.current
     if (!el) return
     const updateWidth = () => {
-      if (el.clientWidth > 0) {
-        setContainerWidth(el.clientWidth)
+      const nextWidth = Math.round(el.getBoundingClientRect().width || el.clientWidth)
+      if (nextWidth > 0) {
+        setContainerWidth((prev) => (prev === nextWidth ? prev : nextWidth))
       }
     }
     updateWidth()
     const ro = new ResizeObserver(() => updateWidth())
     ro.observe(el)
-    return () => ro.disconnect()
+    window.addEventListener('resize', updateWidth)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', updateWidth)
+    }
   }, [])
 
   // Auto theme detection
@@ -966,7 +971,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
             >
               {/* Card Body */}
               <div
-                className="relative flex h-full w-full items-center gap-3 px-3.5 py-2.5"
+                className={`relative flex h-full w-full items-center ${
+                  width < 175 ? 'gap-2 px-2.5 py-2' : 'gap-3 px-3.5 py-2.5'
+                }`}
                 style={{
                   backgroundColor: resolvedNodeBg,
                   borderRadius: radius,
@@ -993,7 +1000,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                 {/* Icon Box */}
                 <div className="relative shrink-0">
                   <div
-                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-200"
+                    className={`flex items-center justify-center rounded-xl transition-colors duration-200 ${
+                      width < 175 ? 'h-7 w-7' : 'h-9 w-9'
+                    }`}
                     style={{
                       backgroundColor:
                         isRunning || isSelected || isHighlighted
@@ -1042,7 +1051,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                 {/* Text */}
                 <div className="min-w-0 flex-1">
                   <p
-                    className="truncate text-[13px] font-display font-bold leading-tight"
+                    className={`truncate font-display font-bold leading-tight ${
+                      width < 175 ? 'text-[11.5px]' : 'text-[13px]'
+                    }`}
                     style={{ color: resolvedTextColor }}
                     title={node.title}
                   >
@@ -1050,7 +1061,9 @@ const Pipeline = forwardRef<PipelineHandle, PipelineProps>(function Pipeline(
                   </p>
                   {subText && (
                     <p
-                      className="mt-0.5 truncate text-[11.5px] font-sans leading-snug transition-colors duration-200"
+                      className={`mt-0.5 truncate font-sans leading-snug transition-colors duration-200 ${
+                        width < 175 ? 'text-[10.5px]' : 'text-[11.5px]'
+                      }`}
                       style={{
                         color: isRunning
                           ? accentColor

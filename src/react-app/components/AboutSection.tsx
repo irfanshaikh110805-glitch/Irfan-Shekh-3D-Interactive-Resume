@@ -95,13 +95,22 @@ export default function AboutSection() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-12 items-start">
         {/* Story Section */}
         <motion.div
-          initial={{ opacity: 0, x: -50 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8 }}
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-6"
         >
           <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.04)] relative overflow-hidden">
-            <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-gradient-to-b from-amber-500 via-yellow-500 to-amber-600" />
+            {/* Blueprint vertical accent rail draws downward on reveal */}
+            <motion.div
+              initial={{ scaleY: 0 }}
+              whileInView={{ scaleY: 1 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: 0 }}
+              className="absolute top-0 left-0 bottom-0 w-1.5 bg-gradient-to-b from-amber-500 via-yellow-500 to-amber-600"
+            />
             <h3 className="font-display text-xl font-bold text-gray-900 mb-6 tracking-tight">My Journey</h3>
 
             <div className="space-y-5 text-gray-700 font-sans text-sm md:text-base">
@@ -128,13 +137,14 @@ export default function AboutSection() {
               return (
                 <motion.div
                   key={index}
-                  initial={{ opacity: 0, x: -20 }}
+                  initial={{ opacity: 0, x: -18 }}
                   whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
-                  whileHover={{ y: -3, scale: 1.01 }}
-                  className="flex items-start gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_8px_20px_rgba(245,158,11,0.08)] transition-all duration-300 group cursor-default"
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.5, delay: index * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -3, x: 3 }}
+                  className="flex items-start gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_8px_20px_rgba(245,158,11,0.1)] hover:border-amber-200/70 transition-all duration-300 group cursor-default"
                 >
-                  <div className="p-3 bg-amber-50/90 border border-amber-200/50 rounded-xl shrink-0 group-hover:scale-110 group-hover:bg-amber-100/80 transition-all">
+                  <div className="p-3 bg-amber-50/90 border border-amber-200/50 rounded-xl shrink-0 group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-amber-100/80 transition-all duration-300">
                     <Icon size={20} className="text-amber-600" />
                   </div>
                   <div>
@@ -149,9 +159,10 @@ export default function AboutSection() {
 
         {/* Achievements & Stats */}
         <motion.div
-          initial={{ opacity: 0, x: 50 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8 }}
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-6"
         >
           {/* Achievements */}
@@ -164,13 +175,14 @@ export default function AboutSection() {
                 return (
                   <motion.div
                     key={index}
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={{ opacity: 0, y: 18 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5, delay: index * 0.1 }}
-                    className="flex items-start gap-4 p-5 bg-white rounded-2xl border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-300 group"
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.5, delay: index * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                    whileHover={{ y: -2 }}
+                    className="relative overflow-hidden flex items-start gap-4 p-5 bg-white rounded-2xl border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_8px_20px_rgba(245,158,11,0.1)] hover:border-amber-200/70 transition-all duration-300 group"
                   >
-                    <div className="p-3 rounded-full bg-gray-50 border border-gray-100 group-hover:scale-110 transition-transform duration-300 shrink-0">
+                    <div className="p-3 rounded-full bg-gray-50 border border-gray-100 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 shrink-0">
                       <Icon size={22} className={`text-dynamic ${getAchievementColorClass(achievement.color)}`} />
                     </div>
                     <div className="flex-1">
@@ -198,11 +210,11 @@ export default function AboutSection() {
             ].map((stat, index) => (
               <motion.div
                 key={index}
-                initial={{ opacity: 0, scale: 0.8 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-                className="relative overflow-hidden bg-white rounded-2xl p-4 md:p-6 border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.08)] hover:-translate-y-1 text-center transition-all duration-300 group before:absolute before:top-0 before:left-0 before:right-0 before:h-1 before:bg-gradient-to-r before:from-amber-400 before:to-yellow-500 before:opacity-0 group-hover:before:opacity-100 before:transition-opacity"
+                initial={{ opacity: 0, scale: 0.9, y: 16 }}
+                whileInView={{ opacity: 1, scale: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 20, delay: index * 0.07 }}
+                className="shimmer-hover-trigger relative overflow-hidden bg-white rounded-2xl p-4 md:p-6 border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_8px_20px_rgba(245,158,11,0.12)] hover:-translate-y-1 text-center transition-all duration-300 group before:absolute before:top-0 before:left-0 before:right-0 before:h-1 before:bg-gradient-to-r before:from-amber-400 before:to-yellow-500 before:scale-x-0 group-hover:before:scale-x-100 before:transition-transform before:duration-300"
               >
                 <div className={`text-3xl md:text-4xl font-display font-extrabold tracking-tight mb-1.5 group-hover:scale-105 transition-transform duration-300 text-dynamic ${getStatColorClass(stat.color)}`}>
                   <CountUp value={stat.number} />
@@ -218,8 +230,8 @@ export default function AboutSection() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.3 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
             className="bg-white rounded-3xl p-5 md:p-6 border border-gray-100 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_10px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.08)] transition-all duration-300"
           >
             <div className="flex items-center gap-2.5 mb-4">
@@ -233,15 +245,20 @@ export default function AboutSection() {
                 { name: 'English', level: 'Professional' },
                 { name: 'Hindi', level: 'Fluent' },
                 { name: 'Kannada', level: 'Native / Working' }
-              ].map((lang) => (
-                <span 
+              ].map((lang, idx) => (
+                <motion.span
                   key={lang.name}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-50/80 hover:bg-amber-50/70 border border-gray-200/70 hover:border-amber-300 rounded-xl text-sm font-semibold text-gray-800 hover:text-amber-800 shadow-sm transition-all duration-200 cursor-default"
+                  initial={{ opacity: 0, scale: 0.88, y: 8 }}
+                  whileInView={{ opacity: 1, scale: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 22, delay: idx * 0.08 }}
+                  whileHover={{ y: -2, scale: 1.03 }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-50/80 hover:bg-amber-50/70 border border-gray-200/70 hover:border-amber-300 rounded-xl text-sm font-semibold text-gray-800 hover:text-amber-800 shadow-sm transition-colors duration-200 cursor-default"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   <span>{lang.name}</span>
                   <span className="text-[11px] font-mono font-normal text-gray-600 ml-0.5">({lang.level})</span>
-                </span>
+                </motion.span>
               ))}
             </div>
             <p className="text-xs md:text-sm text-gray-600 mt-3 leading-relaxed">

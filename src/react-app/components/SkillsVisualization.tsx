@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { skills } from '@/shared/data'
 // Import tech icons
 import { 
@@ -107,65 +107,76 @@ export default function SkillsVisualization() {
         layout
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4 md:gap-5"
       >
-        {visibleSkills.map((skill, index) => {
-          const SkillIcon = skillIcons[skill.name] || FileCode
-          
-          return (
-            <motion.div
-              layout
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85 }}
-              transition={{ duration: 0.35, delay: index * 0.02 }}
-              key={skill.name}
-              whileHover={{ y: -5, scale: 1.02 }}
-              className="group relative bg-white rounded-2xl p-3.5 sm:p-4 md:p-5 border border-gray-100/90 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_14px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_8px_22px_rgba(0,0,0,0.08)] transition-all duration-300 overflow-hidden cursor-default"
-            >
-              {/* Dynamic brand ambient glow on hover */}
-              <div 
-                className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 pointer-events-none rounded-2xl"
-                style={{ backgroundColor: skill.color }}
-              />
+        <AnimatePresence mode="popLayout">
+          {visibleSkills.map((skill, index) => {
+            const SkillIcon = skillIcons[skill.name] || FileCode
 
-              <div className="relative z-10 flex flex-col items-center text-center gap-2.5 sm:gap-3">
-                {/* Tech Icon inside Tactile Socket */}
-                <div 
-                  className="w-11 h-11 sm:w-13 sm:h-13 md:w-14 md:h-14 rounded-2xl flex items-center justify-center bg-gray-50 border border-gray-100 shadow-inner group-hover:scale-110 group-hover:shadow-md transition-all duration-300"
-                  style={{
-                    boxShadow: 'inset 1.5px 1.5px 3px rgba(0,0,0,0.04), inset -1.5px -1.5px 3px rgba(255,255,255,0.95)'
-                  }}
-                >
-                  <div style={{ color: skill.color }} className="transition-transform duration-300 group-hover:rotate-6">
-                    <SkillIcon className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7" />
+            return (
+              <motion.div
+                layout
+                initial={{ opacity: 0, scale: 0.88, y: 14 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.85, y: -8 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 320,
+                  damping: 26,
+                  delay: Math.min(index, 12) * 0.025,
+                }}
+                key={skill.name}
+                whileHover={{ y: -5, scale: 1.02 }}
+                className="group relative bg-white rounded-2xl p-3.5 sm:p-4 md:p-5 border border-gray-100/90 shadow-[-3px_-3px_8px_rgba(255,255,255,1),3px_4px_14px_rgba(0,0,0,0.04)] hover:shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_10px_24px_rgba(0,0,0,0.08)] transition-shadow duration-300 overflow-hidden cursor-default"
+              >
+                {/* Dynamic brand ambient glow on hover */}
+                <div
+                  className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 pointer-events-none rounded-2xl"
+                  style={{ backgroundColor: skill.color }}
+                />
+
+                <div className="relative z-10 flex flex-col items-center text-center gap-2.5 sm:gap-3">
+                  {/* Tech Icon inside Tactile Socket */}
+                  <div
+                    className="w-11 h-11 sm:w-13 sm:h-13 md:w-14 md:h-14 rounded-2xl flex items-center justify-center bg-gray-50 border border-gray-100 shadow-inner group-hover:scale-110 group-hover:shadow-md transition-all duration-300"
+                    style={{
+                      boxShadow: 'inset 1.5px 1.5px 3px rgba(0,0,0,0.04), inset -1.5px -1.5px 3px rgba(255,255,255,0.95)'
+                    }}
+                  >
+                    <div style={{ color: skill.color }} className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
+                      <SkillIcon className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7" />
+                    </div>
+                  </div>
+
+                  {/* Skill Name & Category */}
+                  <div className="w-full">
+                    <h3 className="font-display font-bold text-xs sm:text-sm md:text-base text-gray-900 group-hover:text-amber-700 transition-colors leading-tight mb-1">
+                      {skill.name}
+                    </h3>
+                    <div className="flex items-center justify-between text-[10px] md:text-xs text-gray-500 font-mono">
+                      <span className="uppercase tracking-wider font-semibold">{skill.category}</span>
+                      <span className="font-bold opacity-0 translate-y-0.5 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300" style={{ color: skill.color }}>
+                        {skill.level}%
+                      </span>
+                    </div>
+                    {/* GPU-composited Proficiency Bar (scaleX instead of width layout thrash) */}
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        whileInView={{ scaleX: skill.level / 100 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.75, delay: Math.min(index, 10) * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                        style={{
+                          originX: 0,
+                          backgroundColor: skill.color,
+                        }}
+                        className="h-full w-full rounded-full group-hover:brightness-110 transition-[filter] duration-300"
+                      />
+                    </div>
                   </div>
                 </div>
-
-                {/* Skill Name & Category */}
-                <div className="w-full">
-                  <h3 className="font-display font-bold text-xs sm:text-sm md:text-base text-gray-900 group-hover:text-amber-700 transition-colors leading-tight mb-1">
-                    {skill.name}
-                  </h3>
-                  <div className="flex items-center justify-between text-[10px] md:text-xs text-gray-500 font-mono">
-                    <span className="uppercase tracking-wider font-semibold">{skill.category}</span>
-                    <span className="font-bold opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ color: skill.color }}>
-                      {skill.level}%
-                    </span>
-                  </div>
-                  {/* Micro Proficiency Progress Indicator */}
-                  <div className="w-full bg-gray-100 rounded-full h-1 mt-1.5 overflow-hidden">
-                    <div 
-                      className="h-full rounded-full transition-all duration-500 group-hover:w-full"
-                      style={{ 
-                        width: `${skill.level}%`,
-                        backgroundColor: skill.color
-                      }} 
-                    />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )
-        })}
+              </motion.div>
+            )
+          })}
+        </AnimatePresence>
       </motion.div>
     </div>
   )

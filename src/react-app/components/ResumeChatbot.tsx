@@ -43,7 +43,7 @@ export default function ResumeChatbot() {
     
     // Projects related
     if (lowerMessage.includes('project') || lowerMessage.includes('work') || lowerMessage.includes('portfolio')) {
-      return "Here are Irfan's key projects:\n\n• CaseSight AI — Indian AI Legal Operating System (Next.js & Gemini AI)\n\n• AI Architecture Generator — Transforms ideas into system architectures using Gemini AI\n\n• Padma Cinematic — Professional Cinematography & Photography Portfolio (Next.js 15 & React 19)\n\n• MediGuardian AI — Healthcare assistant built with Flask\n\n• Hotel Everest — Restaurant booking system with React & Supabase\n\n• Fruit & Vegetable Disease Detection — AI-powered image classification\n\n• HeavyDuty Parts — Industrial e-commerce platform\n\nEach project showcases different aspects of his full-stack and AI capabilities!"
+      return "Here are Irfan's key projects:\n\n• CaseSight AI — Indian AI Legal Operating System (Next.js & Gemini AI)\n\n• AI Architecture Generator — Transforms ideas into system architectures using Gemini AI\n\n• Padma Cinematic — Professional Cinematography & Photography Portfolio (Next.js 15 & React 19)\n\n• MediGuardian AI — Full-Stack Clinical Health Platform (React 18, Node.js, Flask, Supabase, 3D WebGL & WebRTC)\n\n• Hotel Everest — Restaurant booking system with React & Supabase\n\n• Fruit & Vegetable Disease Detection — AI-powered image classification\n\n• HeavyDuty Parts — Industrial e-commerce platform\n\nEach project showcases different aspects of his full-stack and AI capabilities!"
     }
     
     // Contact related

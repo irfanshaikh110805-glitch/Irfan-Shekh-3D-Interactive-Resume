@@ -173,18 +173,27 @@ export default function CertificationsSection() {
         {certifications.map((cert, index) => (
           <motion.div
             key={cert.id}
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5, delay: index * 0.08 }}
+            initial={{ opacity: 0, y: 22, scale: 0.95 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{
+              duration: 0.5,
+              delay: (index % 3) * 0.08 + Math.floor(index / 3) * 0.04,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className="h-full"
           >
             <TiltCard
               maxTilt={5}
-              glareOpacity={0.12}
+              glareOpacity={0.14}
               onClick={() => setSelectedCert(cert)}
-              className="group relative bg-white rounded-3xl p-4 md:p-5 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_12px_24px_rgba(245,158,11,0.12)] transition-all duration-300 flex flex-col justify-between h-full cursor-pointer overflow-hidden"
+              className="group relative bg-white rounded-3xl p-4 md:p-5 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_16px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_12px_24px_rgba(245,158,11,0.14)] hover:border-amber-200/70 transition-all duration-300 flex flex-col justify-between h-full cursor-pointer overflow-hidden"
             >
+              {/* Subtle holographic ribbon sheen along top edge on hover */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-1 holo-seal opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+              />
               <div className="relative z-10 flex flex-col justify-between h-full">
                 <div>
                   {/* Certificate Image Frame with Shimmer Sheen */}
@@ -202,6 +211,12 @@ export default function CertificationsSection() {
                           e.currentTarget.style.display = 'none';
                         }}
                       />
+
+                      {/* Verified seal badge */}
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-[10px] font-mono font-bold text-emerald-700">
+                        <CheckCircle2 size={11} className="text-emerald-500" />
+                        <span>Verified</span>
+                      </div>
                       
                       {/* Zoom hint overlay */}
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 rounded-xl">
@@ -215,7 +230,7 @@ export default function CertificationsSection() {
 
                   {/* Badge & Year Row */}
                   <div className="flex items-center justify-between mb-3">
-                    <div className="text-xl p-1.5 rounded-xl bg-gray-50 border border-gray-100 shadow-sm inline-block group-hover:scale-110 transition-transform duration-300">{cert.badge}</div>
+                    <div className="text-xl p-1.5 rounded-xl bg-gray-50 border border-gray-100 shadow-sm inline-block group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-300">{cert.badge}</div>
                     <span className="font-mono text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/60 px-3 py-1 rounded-full shadow-sm">
                       {cert.year}
                     </span>

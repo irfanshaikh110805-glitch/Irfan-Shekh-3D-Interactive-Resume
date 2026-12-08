@@ -26,6 +26,18 @@ const getColorClass = getProjectColorClass
 export default function ProjectShowcase() {
   const isMobile = useMobileDetection()
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [activeFilter, setActiveFilter] = useState<'all' | 'fullstack' | 'web'>('all')
+
+  const filteredProjects = projects.filter((p) => {
+    if (activeFilter === 'all') return true
+    return p.type === activeFilter
+  })
+
+  const filterOptions: Array<{ id: 'all' | 'fullstack' | 'web'; label: string; count: number }> = [
+    { id: 'all', label: 'All Systems', count: projects.length },
+    { id: 'fullstack', label: 'Full-Stack', count: projects.filter((p) => p.type === 'fullstack').length },
+    { id: 'web', label: 'Web & AI', count: projects.filter((p) => p.type === 'web').length },
+  ]
 
   useEffect(() => {
     if (selectedProject) {
@@ -50,24 +62,71 @@ export default function ProjectShowcase() {
 
   return (
     <div className="w-full">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-        {projects.map((project, index) => {
-          const Icon = typeIcons[project.type]
-          
-          return (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
-              className="h-full"
-            >
-              <TiltCard
-                maxTilt={5}
-                glareOpacity={0.15}
-                className="group relative bg-white rounded-3xl p-3 sm:p-4 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_14px_28px_rgba(245,158,11,0.12)] transition-all duration-300 flex flex-col justify-between h-full"
+      {/* Interactive Filter Tabs with Sliding Spring Pill */}
+      <div className="flex justify-center mb-8 md:mb-10">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-gray-100/90 rounded-2xl border border-gray-200/70 shadow-inner">
+          {filterOptions.map((tab) => {
+            const isSelected = activeFilter === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveFilter(tab.id)}
+                className={`relative px-4 py-2 rounded-xl text-xs sm:text-sm font-bold font-mono tracking-wide transition-colors duration-200 cursor-pointer flex items-center gap-2 ${
+                  isSelected ? 'text-amber-700' : 'text-gray-600 hover:text-gray-900'
+                }`}
               >
+                {isSelected && (
+                  <motion.div
+                    layoutId="activeProjectFilter"
+                    className="absolute inset-0 bg-white rounded-xl shadow-sm border border-amber-200/70"
+                    transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+                <span
+                  className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-md ${
+                    isSelected ? 'bg-amber-50 text-amber-700' : 'bg-gray-200/70 text-gray-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8" style={{ perspective: 1200 }}>
+        <AnimatePresence mode="popLayout">
+          {filteredProjects.map((project, index) => {
+            const Icon = typeIcons[project.type]
+
+            return (
+              <motion.div
+                layout
+                key={project.id}
+                initial={{ opacity: 0, y: 28, rotateX: 6, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94, y: 12 }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={{
+                  duration: 0.55,
+                  delay: Math.min(index, 5) * 0.07,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="h-full"
+              >
+                <TiltCard
+                  maxTilt={5}
+                  glareOpacity={0.15}
+                  className="group relative overflow-hidden bg-white rounded-3xl p-3 sm:p-4 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_14px_28px_rgba(245,158,11,0.14)] transition-all duration-300 flex flex-col justify-between h-full"
+                >
+                  {/* Animated top accent hairline on hover */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-6 right-6 h-[2.5px] rounded-full bg-gradient-to-r from-amber-400 via-yellow-500 to-orange-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-center"
+                  />
                 <div>
                   {/* Sunken Bezel Display Frame with Shimmer Sheen */}
                   <div className="p-1.5 rounded-2xl bg-gray-50 border border-gray-100 mb-4 overflow-hidden">
@@ -200,15 +259,25 @@ export default function ProjectShowcase() {
                             <span className="line-clamp-1">{highlight}</span>
                           </div>
                         ))}
+                        {project.highlights.length > 3 && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProject(project)}
+                            className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-amber-600 hover:text-amber-700 pl-5 pt-0.5 cursor-pointer"
+                          >
+                            +{project.highlights.length - 3} more features in Details →
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
-              </TiltCard>
-            </motion.div>
-          )
-        })}
-      </div>
+                </TiltCard>
+              </motion.div>
+            )
+          })}
+        </AnimatePresence>
+      </motion.div>
 
       {/* View All Projects Button */}
       <motion.div
@@ -280,7 +349,7 @@ export default function ProjectShowcase() {
                 {/* Scrollable Body Content */}
                 <div className="flex-1 overflow-y-auto pr-2 space-y-4 mb-4 scrollbar-thin scrollbar-thumb-neutral-700">
                   <p className="font-sans text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                    {selectedProject.description}
+                    {selectedProject.fullDescription ?? selectedProject.description}
                   </p>
 
                   <div>
@@ -288,7 +357,7 @@ export default function ProjectShowcase() {
                       Technologies Used
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
-                      {selectedProject.technologies.map((tech) => (
+                      {(selectedProject.fullTechnologies ?? selectedProject.technologies).map((tech) => (
                         <span key={tech} className="font-mono px-2 py-0.5 md:py-1 bg-neutral-800 text-amber-300 text-[10px] sm:text-xs rounded-md border border-neutral-700">
                           {tech}
                         </span>
@@ -298,7 +367,7 @@ export default function ProjectShowcase() {
 
                   <div>
                     <h4 className="font-mono text-[10px] sm:text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">
-                      Key Highlights
+                      Key Highlights ({selectedProject.highlights.length})
                     </h4>
                     <ul className="space-y-1.5">
                       {selectedProject.highlights.map((highlight, idx) => (

@@ -99,7 +99,7 @@ app.post('/api/chat', async (c) => {
       1. CaseSight AI: Indian AI Legal Operating System (Next.js, Supabase, Gemini AI, pgvector, Upstash, Inngest).
       2. AI Architecture Generator: Transforms project ideas into architectures using Gemini AI.
       3. Hotel Everest: Full-featured restaurant booking system with React & Supabase.
-      4. AI Healthcare Assistant: Flask-based medical guidance app.
+      4. MediGuardian AI: Full-Stack Clinical Health Platform (React 18, Node.js/Express, Python/Flask, Supabase RLS, DICOM/Lab OCR, 3D WebGL anatomy, WebRTC telemedicine, SMART on FHIR).
       5. Fruit & Vegetable Disease Detection: AI image classification with TensorFlow.
       6. HeavyDuty Parts: Industrial E-Commerce with WhatsApp checkout.
     - Education: Currently pursuing BCA at Smt Kumudben Debar College, Vijayapura, Karnataka.

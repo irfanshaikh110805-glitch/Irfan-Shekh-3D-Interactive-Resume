@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Mail, Phone, MapPin, Send, CheckCircle, Copy, Check } from 'lucide-react'
 import { getContactColorClass } from '@/react-app/utils/colorUtils'
 
@@ -225,15 +225,24 @@ export default function ContactSection() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         <div className="space-y-6">
-          {/* Contact Information Cards with 1-Click Copy */}
+          {/* Contact Information Cards with 1-Click Copy & Live Signal Beacon */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.1 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.55, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
             className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)]"
           >
-            <h3 className="font-display text-xl font-bold text-gray-900 mb-6 tracking-tight">Direct Contacts</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <h3 className="font-display text-xl font-bold text-gray-900 tracking-tight">Direct Contacts</h3>
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 font-mono text-[10px] font-bold uppercase tracking-wider">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+                Available · &lt;24h Reply
+              </span>
+            </div>
             <div className="space-y-3.5">
               {contactInfo.map((contact, index) => {
                 const Icon = contact.icon
@@ -242,16 +251,18 @@ export default function ContactSection() {
                 return (
                   <motion.div
                     key={contact.id}
-                    initial={{ opacity: 0, x: -20 }}
+                    initial={{ opacity: 0, x: -16 }}
                     whileInView={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.4, delay: index * 0.1 }}
-                    className="flex items-center justify-between p-3.5 sm:p-4 rounded-2xl bg-gray-50/70 border border-gray-100/90 hover:border-amber-200/80 hover:bg-amber-50/30 transition-all duration-300 group"
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.45, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                    whileHover={{ x: 3 }}
+                    className="flex items-center justify-between p-3.5 sm:p-4 rounded-2xl bg-gray-50/70 border border-gray-100/90 hover:border-amber-200/80 hover:bg-amber-50/30 transition-colors duration-300 group"
                   >
                     <a
                       href={contact.href}
                       className="flex items-center gap-3.5 flex-1 min-w-0"
                     >
-                      <div className={`p-3 rounded-xl bg-white border border-gray-100 shadow-sm group-hover:scale-110 transition-transform ${getContactColorClass(contact.color)}`}>
+                      <div className={`p-3 rounded-xl bg-white border border-gray-100 shadow-sm group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300 ${getContactColorClass(contact.color)}`}>
                         <Icon size={18} className={`contact-icon-color ${getContactColorClass(contact.color)}`} />
                       </div>
                       <div className="min-w-0">
@@ -265,25 +276,41 @@ export default function ContactSection() {
                     {contact.copyable && (
                       <button
                         onClick={() => handleCopy(contact.id, contact.value)}
-                        className={`ml-2 p-2 rounded-xl border transition-all duration-300 flex items-center gap-1.5 cursor-pointer text-xs font-semibold ${
+                        className={`ml-2 px-2.5 py-2 rounded-xl border transition-all duration-300 flex items-center gap-1.5 cursor-pointer text-xs font-semibold ${
                           isCopied
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-600 shadow-sm'
                             : 'bg-white border-gray-200/80 text-gray-500 hover:text-amber-600 hover:border-amber-300 shadow-sm'
                         }`}
                         title={`Copy ${contact.label}`}
                         aria-label={`Copy ${contact.label}`}
                       >
-                        {isCopied ? (
-                          <>
-                            <Check size={14} className="text-emerald-600 animate-bounce" />
-                            <span className="hidden sm:inline font-mono">Copied!</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={14} />
-                            <span className="hidden sm:inline font-mono">Copy</span>
-                          </>
-                        )}
+                        <AnimatePresence mode="wait" initial={false}>
+                          {isCopied ? (
+                            <motion.span
+                              key="copied"
+                              initial={{ opacity: 0, scale: 0.75 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.75 }}
+                              transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              <Check size={14} className="text-emerald-600" />
+                              <span className="hidden sm:inline font-mono">Copied!</span>
+                            </motion.span>
+                          ) : (
+                            <motion.span
+                              key="copy"
+                              initial={{ opacity: 0, scale: 0.75 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.75 }}
+                              transition={{ duration: 0.15 }}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              <Copy size={14} />
+                              <span className="hidden sm:inline font-mono">Copy</span>
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
                       </button>
                     )}
                   </motion.div>
@@ -294,10 +321,10 @@ export default function ContactSection() {
 
           {/* Social Links with Distinct Brand Glowing Micro-Interactions */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.2 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.55, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)]"
           >
             <h3 className="font-display text-xl font-bold text-gray-900 mb-4 tracking-tight">Social Channels</h3>
@@ -312,11 +339,12 @@ export default function ContactSection() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={social.label}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.4, delay: index * 0.08 }}
+                    initial={{ opacity: 0, y: 14, scale: 0.85 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 22, delay: index * 0.06 }}
                     className={`flex items-center justify-center w-12 h-12 rounded-2xl bg-white border border-gray-200/80 text-gray-600 shadow-[-2px_-2px_6px_rgba(255,255,255,1),2px_3px_8px_rgba(0,0,0,0.05)] transition-all duration-300 ${social.hoverClass}`}
-                    whileHover={{ scale: 1.12, y: -3 }}
+                    whileHover={{ scale: 1.14, y: -4 }}
                     whileTap={{ scale: 0.94 }}
                   >
                     <IconComponent />
@@ -329,30 +357,51 @@ export default function ContactSection() {
 
         {/* Contact Form */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.3 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)]"
         >
           <h3 className="font-display text-xl font-bold text-gray-900 mb-6 tracking-tight">Send a Message</h3>
           
-          {isSubmitted ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-10">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 shadow-inner">
-                <CheckCircle size={32} />
-              </div>
-              <h4 className="font-display text-2xl font-bold text-gray-900 mb-2">Message Dispatched!</h4>
-              <p className="font-sans text-gray-600 text-sm">Thank you for reaching out. I'll get back to you shortly.</p>
-              <button 
-                onClick={() => setIsSubmitted(false)}
-                className="mt-6 text-amber-600 font-semibold font-sans text-sm hover:underline cursor-pointer"
+          <AnimatePresence mode="wait">
+            {isSubmitted ? (
+              <motion.div
+                key="submitted"
+                initial={{ opacity: 0, scale: 0.92, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: -12 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="h-full flex flex-col items-center justify-center text-center py-10"
               >
-                Send another message
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 font-sans">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 18, delay: 0.1 }}
+                  className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 shadow-inner"
+                >
+                  <CheckCircle size={32} />
+                </motion.div>
+                <h4 className="font-display text-2xl font-bold text-gray-900 mb-2">Message Dispatched!</h4>
+                <p className="font-sans text-gray-600 text-sm">Thank you for reaching out. I'll get back to you shortly.</p>
+                <button 
+                  onClick={() => setIsSubmitted(false)}
+                  className="mt-6 text-amber-600 font-semibold font-sans text-sm hover:underline cursor-pointer"
+                >
+                  Send another message
+                </button>
+              </motion.div>
+            ) : (
+              <motion.form
+                key="form"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onSubmit={handleSubmit}
+                className="space-y-4 font-sans"
+              >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="name" className="block text-xs font-bold font-mono uppercase tracking-wider text-gray-700 mb-1.5">Your Name</label>
@@ -424,8 +473,9 @@ export default function ContactSection() {
                   </>
                 )}
               </button>
-            </form>
-          )}
+              </motion.form>
+            )}
+          </AnimatePresence>
         </motion.div>
       </div>
     </div>

@@ -126,17 +126,26 @@ export default function ServicesSection() {
           return (
             <motion.div
               key={service.id}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
+              initial={{ opacity: 0, y: 26, scale: 0.97 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{
+                duration: 0.55,
+                delay: (index % 3) * 0.09 + Math.floor(index / 3) * 0.05,
+                ease: [0.22, 1, 0.36, 1],
+              }}
               className="h-full"
             >
               <TiltCard
                 maxTilt={5}
                 glareOpacity={0.12}
-                className="group relative bg-white rounded-3xl p-5 md:p-7 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_12px_24px_rgba(245,158,11,0.12)] transition-all duration-300 flex flex-col justify-between h-full"
+                className="group relative overflow-hidden bg-white rounded-3xl p-5 md:p-7 border border-gray-100/90 shadow-[-4px_-4px_12px_rgba(255,255,255,1),4px_6px_18px_rgba(0,0,0,0.05)] hover:shadow-[-6px_-6px_16px_rgba(255,255,255,1),6px_12px_26px_rgba(245,158,11,0.14)] hover:border-amber-200/70 transition-all duration-300 flex flex-col justify-between h-full"
               >
+                {/* Animated top gradient rail */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${service.gradient} scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left`}
+                />
                 <div>
                   {/* Icon Dock with Tactile Inset Rim */}
                   <div className="p-2 rounded-2xl bg-amber-50/80 border border-amber-100 inline-block mb-4 md:mb-6 shadow-sm group-hover:scale-105 transition-transform duration-300">
@@ -154,7 +163,7 @@ export default function ServicesSection() {
                     {service.description}
                   </p>
 
-                  {/* Features */}
+                  {/* Features with staggered kinetic ripple on hover */}
                   <div className="space-y-3 pt-3 border-t border-gray-100">
                     <h4 className="font-mono text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Key Highlights
@@ -163,7 +172,8 @@ export default function ServicesSection() {
                       {service.features.map((feature, fIndex) => (
                         <div
                           key={fIndex}
-                          className="flex items-center font-sans text-xs md:text-sm text-gray-700 group-hover:text-gray-900 transition-colors"
+                          style={{ transitionDelay: `${fIndex * 35}ms` }}
+                          className="flex items-center font-sans text-xs md:text-sm text-gray-700 group-hover:text-gray-900 group-hover:translate-x-1 transition-all duration-200"
                         >
                           <div className="w-3.5 h-3.5 rounded-full bg-gray-50 border border-gray-200/50 flex items-center justify-center mr-2.5 flex-shrink-0 group-hover:scale-110 transition-transform">
                             <div className={`w-1.5 h-1.5 rounded-full bg-dynamic ${getServiceColorClass(service.color)}`} />

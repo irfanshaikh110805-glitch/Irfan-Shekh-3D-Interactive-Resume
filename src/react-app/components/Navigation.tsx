@@ -1,5 +1,5 @@
 import { Mail, Menu, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // Custom SVG icons for social links (brand icons removed from lucide-react)
 const LinkedinIcon = ({ size = 18 }: { size?: number }) => (
@@ -39,6 +39,13 @@ interface NavigationProps {
 
 export default function Navigation({ activeSection, setActiveSection }: NavigationProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const navContainerRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  })
 
   const navigationItems = [
     { id: 'about', label: 'About' },
@@ -48,6 +55,34 @@ export default function Navigation({ activeSection, setActiveSection }: Navigati
     { id: 'services', label: 'Services' },
     { id: 'contact', label: 'Contact' }
   ]
+
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      const container = navContainerRef.current
+      const activeEl = itemRefs.current[activeSection]
+      if (!container || !activeEl) return
+      setPillStyle({
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+        opacity: 1,
+      })
+    }
+    updatePill()
+  }, [activeSection])
+
+  useEffect(() => {
+    const handleResize = () => {
+      const activeEl = itemRefs.current[activeSection]
+      if (!activeEl) return
+      setPillStyle({
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+        opacity: 1,
+      })
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [activeSection])
 
   const scrollToSection = (sectionId: string) => {
     setActiveSection(sectionId)
@@ -95,17 +130,32 @@ export default function Navigation({ activeSection, setActiveSection }: Navigati
           </div>
         </button>
 
-        {/* Desktop Navigation Links */}
-        <div className="hidden md:flex items-center space-x-1 p-1 bg-gray-100/90 rounded-full border border-gray-200/60 shadow-inner backdrop-blur-sm">
+        {/* Desktop Navigation Links with GPU Sliding Pill */}
+        <div
+          ref={navContainerRef}
+          className="hidden md:flex items-center space-x-1 p-1 bg-gray-100/90 rounded-full border border-gray-200/60 shadow-inner backdrop-blur-sm relative"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-white shadow-[0_2px_10px_rgba(245,158,11,0.12)] border border-amber-500/25 transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              width: pillStyle.width,
+              transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+              opacity: pillStyle.opacity,
+            }}
+          />
           {navigationItems.map((item) => {
             const isActive = activeSection === item.id
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  itemRefs.current[item.id] = el
+                }}
                 onClick={() => scrollToSection(item.id)}
-                className={`relative px-4 py-1.5 rounded-full font-semibold text-sm transition-all duration-200 cursor-pointer ${
-                  isActive 
-                    ? 'text-amber-700 font-bold bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-amber-500/25' 
+                className={`relative px-4 py-1.5 rounded-full font-semibold text-sm transition-colors duration-200 cursor-pointer ${
+                  isActive
+                    ? 'text-amber-700 font-bold'
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
                 aria-label={`Navigate to ${item.label} section`}

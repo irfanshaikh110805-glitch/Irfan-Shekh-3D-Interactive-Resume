@@ -141,6 +141,13 @@ async function optimizeImages() {
       .toFile(path.join(publicDir, 'casesight-new.webp'));
     console.log('✓ Synced casesight image.png to public/casesight-new.webp');
   }
+  const mediguardianSrc = path.join(__dirname, 'mediguardian ai picture.png');
+  if (fs.existsSync(mediguardianSrc)) {
+    await sharp(mediguardianSrc)
+      .webp({ quality: 85, effort: 6 })
+      .toFile(path.join(publicDir, 'medigu.webp'));
+    console.log('✓ Synced mediguardian ai picture.png to public/medigu.webp');
+  }
   const files = fs.readdirSync(publicDir);
   const projectImages = [
     'casesight-new.webp',
